@@ -1,5 +1,7 @@
 # Grind
 
+Live: https://grind-reps-ba55f4.netlify.app
+
 Daily interview reps with spaced repetition: DSA (LeetCode), frontend and JavaScript (GreatFrontEnd), SQL (LeetCode, DataLemur), system design and LLD (Hello Interview and more).
 
 You solve a question on its source site, come back and rate it (Again / Hard / Good / Easy), and Grind schedules the next review. Your progress is stored only in your browser, and the app reminds you to download a backup every few days.
@@ -9,6 +11,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm test
 npm run build    # static site in dist/
+npm run deploy   # redeploy to Netlify
 ```
 
 See [PLAN.md](PLAN.md) for the full plan, the decisions made, and the task list.

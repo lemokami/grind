@@ -1,7 +1,7 @@
 # Grind: Spaced-Repetition Interview Prep
 
 > This is the source of truth for what we're building and why. If context is lost, start here.
-> Last updated: 2026-12-02. **Status: v1 built, working locally and committed. Next step: deploy (see §9).**
+> Last updated: 2026-12-02. **Status: v1 live at https://grind-reps-ba55f4.netlify.app (Netlify).**
 
 ---
 
@@ -122,6 +122,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm test           # 21 tests: seeds, scheduler, queue, backup, stats
 npm run build      # static site in dist/ (relative paths)
+npm run deploy     # build + push to Netlify production
 ```
 
 Code map: `src/types.ts` · `src/data/` (seeds) · `src/db/db.ts` · `src/srs/scheduler.ts` · `src/lib/{queue,backup,stats,actions,dates}.ts` · `src/pages/*` · `src/components/*`.
@@ -142,7 +143,7 @@ Code map: `src/types.ts` · `src/data/` (seeds) · `src/db/db.ts` · `src/srs/sc
 
 ### Next
 - [x] `git init` and a first commit
-- [ ] Deploy (Vercel, Netlify or GitHub Pages; the build is static with relative paths)
+- [x] Deploy: Netlify site `grind-reps-ba55f4`. Redeploy with `npm run deploy`
 - [ ] Try it for a week, then tune the defaults (new/day, retention, max interval)
 
 ### Later / nice-to-have
