@@ -1,7 +1,7 @@
 # Grind: Spaced-Repetition Interview Prep
 
 > This is the source of truth for what we're building and why. If context is lost, start here.
-> Last updated: 2026-12-02. **Status: v1 live at https://grind-reps-ba55f4.netlify.app (Netlify).**
+> Last updated: 2026-12-02. **Status: v1 live at https://grind-reps.jesswinw.workers.dev (Cloudflare). Older Netlify copy: https://grind-reps-ba55f4.netlify.app**
 
 ---
 
@@ -122,7 +122,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm test           # 21 tests: seeds, scheduler, queue, backup, stats
 npm run build      # static site in dist/ (relative paths)
-npm run deploy     # build + push to Netlify production
+npm run deploy     # build + deploy to Cloudflare (wrangler deploy)
 ```
 
 Code map: `src/types.ts` · `src/data/` (seeds) · `src/db/db.ts` · `src/srs/scheduler.ts` · `src/lib/{queue,backup,stats,actions,dates}.ts` · `src/pages/*` · `src/components/*`.
@@ -143,7 +143,8 @@ Code map: `src/types.ts` · `src/data/` (seeds) · `src/db/db.ts` · `src/srs/sc
 
 ### Next
 - [x] `git init` and a first commit
-- [x] Deploy: Netlify site `grind-reps-ba55f4`. Redeploy with `npm run deploy`
+- [x] Deploy: Cloudflare Workers static assets (`grind-reps`, config in `wrangler.jsonc`). Redeploy with `npm run deploy`
+- [x] Earlier Netlify deploy (`grind-reps-ba55f4`), no longer updated by `npm run deploy`
 - [ ] Try it for a week, then tune the defaults (new/day, retention, max interval)
 
 ### Later / nice-to-have
@@ -169,3 +170,4 @@ Code map: `src/types.ts` · `src/data/` (seeds) · `src/db/db.ts` · `src/srs/sc
 | 2026-12-02 | DSA reviews mean a full re-solve, no "recall only" | User decision |
 | 2026-12-02 | "Used solution" caps the rating at Hard | Keeps the schedule honest |
 | 2026-12-02 | Hash routing + relative base | Deploys to any static host with no config |
+| 2026-12-02 | Host on Cloudflare Workers static assets (not classic Pages) | User asked for Cloudflare; Workers is Cloudflare's current static-hosting path |

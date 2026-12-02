@@ -1,6 +1,6 @@
 # Grind
 
-Live: https://grind-reps-ba55f4.netlify.app
+Live: https://grind-reps.jesswinw.workers.dev (Cloudflare)
 
 Daily interview reps with spaced repetition: DSA (LeetCode), frontend and JavaScript (GreatFrontEnd), SQL (LeetCode, DataLemur), system design and LLD (Hello Interview and more).
 
@@ -11,7 +11,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm test
 npm run build    # static site in dist/
-npm run deploy   # redeploy to Netlify
+npm run deploy   # build + deploy to Cloudflare
 ```
 
 See [PLAN.md](PLAN.md) for the full plan, the decisions made, and the task list.
