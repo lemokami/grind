@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Plus, X } from 'lucide-react'
 import type { AppData } from '../hooks/useAppData'
-import { LEVELS, TRACKS, type Difficulty, type Level, type Track } from '../types'
+import { LEVELS, TRACKS, type Difficulty, type Level, type Question, type Track } from '../types'
 import { SETS, SET_BY_ID, planOf } from '../data/sets'
-import { LISTS } from '../data'
+import { LISTS, SOURCE_LABELS } from '../data'
 import { addCustomQuestion, deleteCustomQuestion, resetQuestion, setHidden } from '../lib/actions'
 import { ReviewPanel } from '../components/ReviewPanel'
 import { QuestionRow } from '../components/QuestionRow'
@@ -13,11 +13,27 @@ import { formatInterval, daysBetween, startOfDay } from '../lib/dates'
 
 const PAGE = 60
 
+const searchCache = new WeakMap<Question, string>()
+/** Everything a question can be found by: title, track, source, lists, set, tags, difficulty. */
+function searchText(q: Question) {
+  let t = searchCache.get(q)
+  if (!t) {
+    const track = TRACKS.find((x) => x.id === q.track)
+    t = [q.title, track?.label, track?.code, SOURCE_LABELS[q.source], ...q.lists.map((l) => LISTS[l] ?? l), q.set && SET_BY_ID.get(q.set)?.label, ...q.tags.map((x) => x.replace(/-/g, ' ')), q.difficulty, q.premium && 'premium', q.prompt]
+      .filter(Boolean)
+      .join(' · ')
+      .toLowerCase()
+    searchCache.set(q, t)
+  }
+  return t
+}
+
 export function Browse({ data }: { data: AppData }) {
   const { questions, cardById, settings, questionById } = data
   const [params] = useSearchParams()
   const [track, setTrack] = useState<Track | 'all'>(TRACKS.some((t) => t.id === params.get('track')) ? (params.get('track') as Track) : 'all')
-  const [scope, setScope] = useState<string>(params.get('set') && SET_BY_ID.has(params.get('set')!) ? params.get('set')! : 'plan')
+  // A search from the top bar looks through everything, not just your plan.
+  const [scope, setScope] = useState<string>(params.get('set') && SET_BY_ID.has(params.get('set')!) ? params.get('set')! : params.get('q') ? 'all' : 'plan')
   const [list, setList] = useState<string>(params.get('list') && LISTS[params.get('list')!] ? params.get('list')! : 'all')
   const [status, setStatus] = useState<Status | 'all' | 'hidden'>('all')
   const [query, setQuery] = useState(params.get('q') ?? '')
@@ -28,7 +44,7 @@ export function Browse({ data }: { data: AppData }) {
   const hidden = useMemo(() => new Set(settings.hiddenIds), [settings.hiddenIds])
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
     const plan = planOf(settings)
     return questions
       .filter((x) => track === 'all' || x.track === track)
@@ -36,7 +52,7 @@ export function Browse({ data }: { data: AppData }) {
       .filter((x) => list === 'all' || x.lists.includes(list))
       .filter((x) => (status === 'hidden' ? hidden.has(x.id) : !hidden.has(x.id) && (status === 'all' || statusOf(cardById.get(x.id)) === status)))
       .filter((x) => !settings.hidePremium || !x.premium || cardById.has(x.id))
-      .filter((x) => !q || x.title.toLowerCase().includes(q) || x.tags.some((t) => t.includes(q)))
+      .filter((x) => !terms.length || terms.every((t) => searchText(x).includes(t)))
       .sort((a, b) => TRACKS.findIndex((t) => t.id === a.track) - TRACKS.findIndex((t) => t.id === b.track) || a.order - b.order)
   }, [questions, track, scope, list, status, query, hidden, cardById, settings])
 
@@ -62,7 +78,7 @@ export function Browse({ data }: { data: AppData }) {
       {adding && <AddCustom onDone={() => setAdding(false)} />}
 
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_repeat(4,auto)]">
-        <input className="input w-full sm:col-span-2 xl:col-span-1" placeholder="Search title or tag…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search" />
+        <input autoFocus={params.get('focus') === '1'} className="input w-full sm:col-span-2 xl:col-span-1" placeholder="Search title, list, tag, source…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search" />
         <select className="input w-full" value={track} onChange={(e) => setTrack(e.target.value as Track | 'all')} aria-label="Track">
           <option value="all">All tracks</option>
           {TRACKS.map((t) => (

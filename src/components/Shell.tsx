@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
-import { Bell, BookOpen, ChartColumn, ChevronDown, Flame, LayoutGrid, PanelLeft, Search, Settings as SettingsIcon, Zap } from 'lucide-react'
+import { BookOpen, ChartColumn, ChevronDown, Flame, LayoutGrid, PanelLeft, Search, Settings as SettingsIcon, Zap } from 'lucide-react'
 import type { AppData } from '../hooks/useAppData'
 import { LEVELS, TRACKS } from '../types'
 import { planOf } from '../data/sets'
-import { backupDue } from '../lib/backup'
 import { buildToday } from '../lib/queue'
 import { reviewsByDay, streak } from '../lib/stats'
 import { cx } from './bits'
+import { NotificationsMenu, ReviewHost, TimerPill } from './TopbarExtras'
 
 function NavItem({ to, icon, label, badge }: { to: string; icon: ReactNode; label: string; badge?: number }) {
   return (
@@ -104,7 +104,7 @@ function SearchBox() {
   }, [])
   return (
     <form
-      className="flex h-14 min-w-0 flex-1 items-center gap-3 rounded-2xl bg-white px-4 md:max-w-[450px]"
+      className="hidden h-14 min-w-0 flex-1 items-center gap-3 rounded-2xl bg-white px-4 sm:flex md:max-w-[450px]"
       onSubmit={(e) => {
         e.preventDefault()
         navigate(`/browse?q=${encodeURIComponent(q.trim())}`)
@@ -119,11 +119,10 @@ function SearchBox() {
   )
 }
 
-function Topbar({ data }: { data: AppData }) {
+function Topbar({ data, due, fresh }: { data: AppData; due: number; fresh: number }) {
   const navigate = useNavigate()
   const { settings, reviews } = data
   const days = useMemo(() => streak(reviewsByDay(reviews)), [reviews])
-  const needsBackup = backupDue(settings, reviews.length > 0)
   const level = LEVELS.find((l) => l.id === settings.level)?.label
   const initials = (settings.name.trim() || 'You')
     .split(/\s+/)
@@ -143,20 +142,16 @@ function Topbar({ data }: { data: AppData }) {
         </span>
       </span>
       <SearchBox />
-      <div className="ml-auto flex items-center gap-3">
-        <span className="hidden h-14 items-center gap-2.5 rounded-2xl bg-white px-4 text-[15px] font-medium xl:flex">
+      <button className="press flex size-14 shrink-0 items-center justify-center rounded-2xl bg-white sm:hidden" onClick={() => navigate('/browse?focus=1')} aria-label="Search questions">
+        <Search className="size-5" />
+      </button>
+      <div className="ml-auto flex items-center gap-2 sm:gap-3">
+        <TimerPill data={data} />
+        <span className="hidden h-14 items-center gap-2.5 rounded-2xl bg-white px-4 text-[15px] font-medium 2xl:flex">
           <Flame className="size-4.5 text-zinc-500" />
           {days}-day streak · {level}
         </span>
-        <button className="press relative flex size-14 items-center justify-center rounded-2xl bg-white hover:bg-zinc-50" onClick={() => navigate('/settings')} aria-label={needsBackup ? 'Backup due: open settings' : 'Notifications'} title={needsBackup ? 'Backup due' : 'No notifications'}>
-          <Bell className="size-5" />
-          {needsBackup && (
-            <span className="absolute right-4 top-3.5 flex size-2.5">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-red-400 opacity-60 motion-reduce:hidden" />
-              <span className="relative size-2.5 rounded-full bg-red-500 ring-2 ring-white" />
-            </span>
-          )}
-        </button>
+        <NotificationsMenu data={data} due={due} fresh={fresh} />
         <button className="press hidden h-14 items-center gap-3 rounded-2xl bg-white pl-2 pr-4 text-left hover:bg-zinc-50 sm:flex" onClick={() => navigate('/settings')}>
           <span className="flex size-10 items-center justify-center rounded-full bg-lime text-sm font-semibold">{initials}</span>
           <span className="leading-tight">
@@ -197,7 +192,7 @@ export function Shell({ data, children }: { data: AppData; children: ReactNode }
     <div className="mx-auto max-w-[1560px] px-3 pb-3 sm:px-6 sm:pb-6">
       {/* Top bar and (on phones) the tab nav stay pinned; only the page content scrolls. */}
       <div className="enter sticky top-0 z-30 -mx-3 flex flex-col gap-3 bg-canvas/85 px-3 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 sm:py-6">
-        <Topbar data={data} />
+        <Topbar data={data} due={due.due.length} fresh={due.fresh.length} />
         <MobileNav />
       </div>
       <div className="flex items-start gap-6">
@@ -207,6 +202,7 @@ export function Shell({ data, children }: { data: AppData; children: ReactNode }
           {children}
         </main>
       </div>
+      <ReviewHost data={data} />
     </div>
   )
 }

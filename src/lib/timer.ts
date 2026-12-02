@@ -99,3 +99,50 @@ export function formatClock(totalSec: number) {
   const mm = h ? String(m).padStart(2, '0') : String(m)
   return `${h ? `${h}:` : ''}${mm}:${String(s).padStart(2, '0')}`
 }
+
+export interface ActiveTimer {
+  id: string
+  state: TimerState
+}
+
+/** Every question with time on its timer, running ones first, newest first. */
+export function activeTimers(): ActiveTimer[] {
+  const out: ActiveTimer[] = []
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i)
+    if (!k?.startsWith('grind:timer:')) continue
+    const id = k.slice('grind:timer:'.length)
+    const state = readTimer(id)
+    if (state.startedAt || state.accumulatedMs) out.push({ id, state })
+  }
+  return out.sort((a, b) => (b.state.startedAt ?? 0) - (a.state.startedAt ?? 0))
+}
+
+/** Live list of active timers; ticks every second while one is running. */
+export function useActiveTimers() {
+  const [list, setList] = useState<ActiveTimer[]>(() => activeTimers())
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const sync = () => setList(activeTimers())
+    window.addEventListener('grind:timer', sync)
+    window.addEventListener('storage', sync)
+    return () => {
+      window.removeEventListener('grind:timer', sync)
+      window.removeEventListener('storage', sync)
+    }
+  }, [])
+  const anyRunning = list.some((t) => t.state.startedAt)
+  useEffect(() => {
+    if (!anyRunning) return
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [anyRunning])
+  return list.map((t) => ({ ...t, running: t.state.startedAt != null, elapsedSec: Math.floor(elapsedMs(t.state, Math.max(now, Date.now())) / 1000) }))
+}
+
+/** Pause/resume any question's timer from outside the review window. */
+export function toggleTimer(id: string) {
+  const s = readTimer(id)
+  if (s.startedAt) writeTimer(id, { accumulatedMs: elapsedMs(s), startedAt: null })
+  else writeTimer(id, { ...s, startedAt: Date.now() })
+}
