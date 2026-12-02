@@ -1,0 +1,228 @@
+import { useMemo, useState } from 'react'
+import type { AppData } from '../hooks/useAppData'
+import { LEVELS, LEVEL_RANK, TRACKS, type Difficulty, type Level, type Track } from '../types'
+import { LISTS } from '../data'
+import { addCustomQuestion, deleteCustomQuestion, resetQuestion, setHidden } from '../lib/actions'
+import { ReviewPanel } from '../components/ReviewPanel'
+import { QuestionRow } from '../components/QuestionRow'
+import { Empty, Pill, StatusPill, statusOf, type Status } from '../components/bits'
+import { formatInterval, daysBetween, startOfDay } from '../lib/dates'
+
+const PAGE = 60
+
+export function Browse({ data }: { data: AppData }) {
+  const { questions, cardById, settings, questionById } = data
+  const [track, setTrack] = useState<Track | 'all'>('all')
+  const [level, setLevel] = useState<Level | 'mine' | 'all'>('mine')
+  const [list, setList] = useState<string>('all')
+  const [status, setStatus] = useState<Status | 'all' | 'hidden'>('all')
+  const [query, setQuery] = useState('')
+  const [limit, setLimit] = useState(PAGE)
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
+
+  const hidden = useMemo(() => new Set(settings.hiddenIds), [settings.hiddenIds])
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const maxRank = level === 'mine' ? LEVEL_RANK[settings.level] : level === 'all' ? 99 : null
+    return questions
+      .filter((x) => track === 'all' || x.track === track)
+      .filter((x) => (maxRank != null ? LEVEL_RANK[x.level] <= maxRank : x.level === level))
+      .filter((x) => list === 'all' || x.lists.includes(list))
+      .filter((x) => (status === 'hidden' ? hidden.has(x.id) : !hidden.has(x.id) && (status === 'all' || statusOf(cardById.get(x.id)) === status)))
+      .filter((x) => !settings.hidePremium || !x.premium || cardById.has(x.id))
+      .filter((x) => !q || x.title.toLowerCase().includes(q) || x.tags.some((t) => t.includes(q)))
+      .sort((a, b) => TRACKS.findIndex((t) => t.id === a.track) - TRACKS.findIndex((t) => t.id === b.track) || a.order - b.order)
+  }, [questions, track, level, list, status, query, hidden, cardById, settings.level, settings.hidePremium])
+
+  const open = openId ? questionById.get(openId) : undefined
+  const today = startOfDay(new Date())
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Browse</h1>
+          <p className="text-sm text-zinc-500">{filtered.length} questions</p>
+        </div>
+        <button className="btn" onClick={() => setAdding((a) => !a)}>
+          {adding ? 'Cancel' : '+ Add your own question'}
+        </button>
+      </div>
+
+      {adding && <AddCustom onDone={() => setAdding(false)} />}
+
+      <div className="card flex flex-wrap gap-2 p-3">
+        <input className="input min-w-48 flex-1" placeholder="Search title or tag…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search" />
+        <select className="input" value={track} onChange={(e) => setTrack(e.target.value as Track | 'all')} aria-label="Track">
+          <option value="all">All tracks</option>
+          {TRACKS.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+        <select className="input" value={level} onChange={(e) => setLevel(e.target.value as Level | 'mine' | 'all')} aria-label="Level">
+          <option value="mine">Up to my level ({settings.level})</option>
+          <option value="all">All levels</option>
+          {LEVELS.map((l) => (
+            <option key={l.id} value={l.id}>
+              Only {l.label}
+            </option>
+          ))}
+        </select>
+        <select className="input" value={list} onChange={(e) => setList(e.target.value)} aria-label="List">
+          <option value="all">All lists</option>
+          {Object.entries(LISTS).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+        <select className="input" value={status} onChange={(e) => setStatus(e.target.value as Status | 'all' | 'hidden')} aria-label="Status">
+          <option value="all">Any status</option>
+          <option value="new">New</option>
+          <option value="learning">Learning</option>
+          <option value="mastered">Mastered (≥21d interval)</option>
+          <option value="hidden">Hidden</option>
+        </select>
+      </div>
+
+      {filtered.length === 0 ? (
+        <Empty title="No questions match these filters" />
+      ) : (
+        <ul className="card divide-y divide-zinc-200 dark:divide-zinc-800">
+          {filtered.slice(0, limit).map((q) => {
+            const card = cardById.get(q.id)
+            const isHidden = hidden.has(q.id)
+            return (
+              <QuestionRow
+                key={q.id}
+                question={q}
+                card={card}
+                onOpen={() => setOpenId(q.id)}
+                right={
+                  <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center">
+                    <div className="flex items-center gap-1">
+                      <StatusPill card={card} />
+                      {card && <Pill>due {daysBetween(today, card.due) <= 0 ? 'now' : `in ${formatInterval(daysBetween(today, card.due))}`}</Pill>}
+                    </div>
+                    <div className="flex gap-1">
+                      <button className="btn px-2 py-1 text-xs" onClick={() => setOpenId(q.id)}>
+                        {card ? 'Review now' : 'Start'}
+                      </button>
+                      <button className="btn px-2 py-1 text-xs" onClick={() => setHidden(q.id, !isHidden)} title={isHidden ? 'Show in queues again' : 'Never show this in Today'}>
+                        {isHidden ? 'Unhide' : 'Hide'}
+                      </button>
+                      {card && (
+                        <button className="btn px-2 py-1 text-xs" onClick={() => confirm(`Reset progress for "${q.title}"? It becomes new again.`) && resetQuestion(q.id)}>
+                          Reset
+                        </button>
+                      )}
+                      {q.custom && (
+                        <button className="btn btn-danger px-2 py-1 text-xs" onClick={() => confirm(`Delete "${q.title}"?`) && deleteCustomQuestion(q.id)}>
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                }
+              />
+            )
+          })}
+        </ul>
+      )}
+      {filtered.length > limit && (
+        <div className="text-center">
+          <button className="btn" onClick={() => setLimit((l) => l + PAGE)}>
+            Show more ({filtered.length - limit} left)
+          </button>
+        </div>
+      )}
+
+      {open && <ReviewPanel question={open} card={cardById.get(open.id)} settings={settings} onClose={() => setOpenId(null)} />}
+    </div>
+  )
+}
+
+function AddCustom({ onDone }: { onDone: () => void }) {
+  const [title, setTitle] = useState('')
+  const [url, setUrl] = useState('')
+  const [prompt, setPrompt] = useState('')
+  const [track, setTrack] = useState<Track>('dsa')
+  const [difficulty, setDifficulty] = useState<Difficulty | ''>('medium')
+  const [level, setLevel] = useState<Level>('junior')
+  const validUrl = !url || /^https?:\/\//.test(url)
+
+  return (
+    <form
+      className="card grid gap-3 p-4 sm:grid-cols-2"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        if (!title.trim() || !validUrl) return
+        await addCustomQuestion({
+          title: title.trim(),
+          url: url.trim() || undefined,
+          prompt: prompt.trim() || undefined,
+          track,
+          difficulty: difficulty || undefined,
+          level,
+          lists: [],
+          tags: ['custom'],
+        })
+        onDone()
+      }}
+    >
+      <label className="block sm:col-span-2">
+        <span className="label">Title</span>
+        <input className="input mt-1 w-full" required value={title} onChange={(e) => setTitle(e.target.value)} />
+      </label>
+      <label className="block sm:col-span-2">
+        <span className="label">Link (optional)</span>
+        <input className="input mt-1 w-full" type="url" placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} />
+      </label>
+      <label className="block sm:col-span-2">
+        <span className="label">Prompt / notes (optional)</span>
+        <input className="input mt-1 w-full" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
+      </label>
+      <label className="block">
+        <span className="label">Track</span>
+        <select className="input mt-1 w-full" value={track} onChange={(e) => setTrack(e.target.value as Track)}>
+          {TRACKS.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block">
+          <span className="label">Difficulty</span>
+          <select className="input mt-1 w-full" value={difficulty} onChange={(e) => setDifficulty(e.target.value as Difficulty | '')}>
+            <option value="">—</option>
+            <option value="easy">Easy</option>
+            <option value="medium">Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+        </label>
+        <label className="block">
+          <span className="label">Level</span>
+          <select className="input mt-1 w-full" value={level} onChange={(e) => setLevel(e.target.value as Level)}>
+            {LEVELS.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="sm:col-span-2">
+        <button className="btn btn-primary" type="submit" disabled={!title.trim() || !validUrl}>
+          Add question
+        </button>
+        <span className="ml-3 text-xs text-zinc-500">Custom questions are introduced before seeded ones.</span>
+      </div>
+    </form>
+  )
+}

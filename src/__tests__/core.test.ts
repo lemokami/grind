@@ -1,0 +1,191 @@
+import { describe, expect, it, beforeEach } from 'vitest'
+import { SEED_QUESTIONS } from '../data'
+import { DSA_QUESTIONS } from '../data/dsa'
+import { GFE_QUESTIONS } from '../data/greatfrontend'
+import { applyReview, previewIntervals } from '../srs/scheduler'
+import { buildToday, rotate } from '../lib/queue'
+import { backupDue, exportBackup, importBackup, parseBackup } from '../lib/backup'
+import { GrindDB, getSettings, saveSettings } from '../db/db'
+import { streak, upcomingLoad } from '../lib/stats'
+import { DEFAULT_SETTINGS, type CardRecord, type Question, type Settings, type Track } from '../types'
+import { addDays, dayKey, startOfDay } from '../lib/dates'
+
+const settings: Settings = { ...DEFAULT_SETTINGS, onboarded: true }
+const NOW = new Date('2026-12-02T10:00:00')
+
+describe('seed data', () => {
+  it('has unique ids', () => {
+    const ids = SEED_QUESTIONS.map((q) => q.id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+  it('has exactly 75 Blind 75 questions', () => {
+    expect(DSA_QUESTIONS.filter((q) => q.lists.includes('blind75'))).toHaveLength(75)
+  })
+  it('has 150 NeetCode 150 questions', () => {
+    expect(DSA_QUESTIONS.filter((q) => q.lists.includes('neetcode150'))).toHaveLength(150)
+  })
+  it('includes every GFE 75 entry it lists', () => {
+    // 75 in the plan; the site occasionally lists 73-75 depending on availability.
+    expect(GFE_QUESTIONS.filter((q) => q.lists.includes('gfe75')).length).toBeGreaterThanOrEqual(73)
+  })
+  it('every question has a link or a prompt, and https links', () => {
+    for (const q of SEED_QUESTIONS) {
+      expect(q.url || q.prompt, q.id).toBeTruthy()
+      if (q.url) expect(q.url.startsWith('https://'), q.id).toBe(true)
+    }
+  })
+  it('every track has junior-level content', () => {
+    const tracks = new Set(SEED_QUESTIONS.filter((q) => q.level === 'junior').map((q) => q.track))
+    expect(tracks.size).toBe(6)
+  })
+})
+
+describe('scheduler', () => {
+  it('never schedules sooner than tomorrow and respects the max interval', async () => {
+    const p = await previewIntervals(undefined, settings, NOW)
+    expect(p[1]).toBeGreaterThanOrEqual(1)
+    expect(p[1]).toBeLessThanOrEqual(p[2])
+    expect(p[2]).toBeLessThanOrEqual(p[3])
+    expect(p[3]).toBeLessThanOrEqual(p[4])
+    expect(p[4]).toBeLessThanOrEqual(settings.maxIntervalDays)
+  })
+
+  it('grows intervals with repeated Good ratings and shrinks on Again', async () => {
+    let card: CardRecord | undefined
+    let now = NOW
+    const gaps: number[] = []
+    for (let i = 0; i < 3; i++) {
+      const r = await applyReview(card, { questionId: 'q', grade: 3 }, settings, now)
+      card = r.card
+      gaps.push(Math.round((card.due.getTime() - startOfDay(now).getTime()) / 864e5))
+      now = new Date(card.due.getTime() + 10 * 3600e3)
+    }
+    expect(gaps[1]).toBeGreaterThan(gaps[0])
+    expect(card!.reviews).toBe(3)
+    const again = await applyReview(card, { questionId: 'q', grade: 1 }, settings, now)
+    const gap = Math.round((again.card.due.getTime() - startOfDay(now).getTime()) / 864e5)
+    expect(gap).toBeLessThan(gaps[2])
+    expect(again.card.due.getHours()).toBe(0) // snapped to local midnight
+  })
+
+  it('caps the grade at Hard when the solution was used', async () => {
+    const r = await applyReview(undefined, { questionId: 'q', grade: 4, usedSolution: true }, settings, NOW)
+    expect(r.review.rating).toBe(2)
+  })
+
+  it('round-trips a card through JSON (backup) and keeps scheduling', async () => {
+    const r = await applyReview(undefined, { questionId: 'q', grade: 3 }, settings, NOW)
+    const backup = parseBackup(
+      JSON.parse(JSON.stringify({ app: 'grind', schemaVersion: 1, exportedAt: '', settings: {}, cards: [r.card], reviews: [r.review] })),
+    )
+    const revived = backup.cards[0] as unknown as CardRecord
+    expect(revived.fsrs.dueAt).toBeInstanceOf(Date)
+    const next = await applyReview(revived, { questionId: 'q', grade: 3 }, settings, addDays(r.card.due, 0))
+    expect(next.card.reviews).toBe(2)
+  })
+})
+
+const q = (id: string, track: Track, order: number, extra: Partial<Question> = {}): Question => ({
+  id, track, order, title: id, url: 'https://x', source: 'custom', level: 'junior', lists: [], tags: [], ...extra,
+})
+
+describe('daily queue', () => {
+  const qs = [q('d1', 'dsa', 0), q('d2', 'dsa', 1), q('d3', 'dsa', 2), q('s1', 'sql', 0), q('h1', 'system-design', 0), q('st', 'dsa', 3, { level: 'staff' }), q('p', 'sql', 1, { premium: true })]
+
+  it('rotates new questions across tracks with a global limit', () => {
+    const t = buildToday(qs, [], { ...settings, newPerDay: 3, tracks: ['dsa', 'sql', 'system-design'] }, NOW)
+    expect(t.fresh).toHaveLength(3)
+    expect(new Set(t.fresh.map((x) => x.track)).size).toBe(3)
+  })
+
+  it('fills from remaining tracks when one runs out', () => {
+    const byTrack = new Map<Track, Question[]>([['dsa', [qs[0], qs[1], qs[2]]], ['sql', [qs[3]]]])
+    expect(rotate(byTrack, ['dsa', 'sql'], 4, 0).map((x) => x.id)).toEqual(['d1', 's1', 'd2', 'd3'])
+  })
+
+  it('respects level, premium and hidden filters', () => {
+    const t = buildToday(qs, [], { ...settings, level: 'junior', newPerDay: 20, hidePremium: true, hiddenIds: ['d2'] }, NOW)
+    const ids = t.fresh.map((x) => x.id)
+    expect(ids).not.toContain('st')
+    expect(ids).not.toContain('p')
+    expect(ids).not.toContain('d2')
+  })
+
+  it("keeps today's remaining picks stable after starting one", async () => {
+    const s = { ...settings, newPerDay: 3, tracks: ['dsa', 'sql', 'system-design'] as Track[] }
+    const before = buildToday(qs, [], s, NOW).fresh.map((x) => x.id)
+    const started = (await applyReview(undefined, { questionId: before[0], grade: 3 }, settings, NOW)).card
+    const after = buildToday(qs, [started], s, NOW).fresh.map((x) => x.id)
+    expect(after).toEqual(before.slice(1))
+  })
+
+  it('counts new questions started today against the limit and lists due reviews', async () => {
+    const started = (await applyReview(undefined, { questionId: 'd1', grade: 3 }, settings, NOW)).card
+    const old = { ...(await applyReview(undefined, { questionId: 's1', grade: 3 }, settings, addDays(NOW, -10))).card, due: startOfDay(NOW) }
+    const t = buildToday(qs, [started, old], { ...settings, newPerDay: 2 }, NOW)
+    expect(t.newDoneToday).toBe(1)
+    expect(t.fresh).toHaveLength(1)
+    expect(t.due.map((x) => x.question.id)).toEqual(['s1'])
+  })
+})
+
+describe('backup', () => {
+  let db: GrindDB
+  beforeEach(async () => {
+    db = new GrindDB(`test-${Math.random()}`)
+    await db.open()
+  })
+
+  it('exports, wipes, and restores (replace)', async () => {
+    await saveSettings({ onboarded: true, level: 'staff' }, db)
+    const r = await applyReview(undefined, { questionId: 'lc-two-sum', grade: 3, note: 'hash map' }, settings, NOW)
+    await db.cards.put({ ...r.card, notes: 'store complement' })
+    await db.reviews.add(r.review)
+    const json = JSON.parse(JSON.stringify(await exportBackup(db)))
+
+    const fresh = new GrindDB(`test-${Math.random()}`)
+    await importBackup(parseBackup(json), 'replace', fresh)
+    const cards = await fresh.cards.toArray()
+    expect(cards).toHaveLength(1)
+    expect(cards[0].notes).toBe('store complement')
+    expect(cards[0].due).toBeInstanceOf(Date)
+    expect(await fresh.reviews.count()).toBe(1)
+    expect((await getSettings(fresh)).level).toBe('staff')
+  })
+
+  it('merge keeps the newer card and dedupes reviews', async () => {
+    const a = await applyReview(undefined, { questionId: 'x', grade: 3 }, settings, NOW)
+    await db.cards.put(a.card)
+    await db.reviews.add(a.review)
+    const later = await applyReview(a.card, { questionId: 'x', grade: 1 }, settings, addDays(NOW, 5))
+    const backup = parseBackup(JSON.parse(JSON.stringify({ app: 'grind', schemaVersion: 1, exportedAt: '', settings: {}, cards: [later.card], reviews: [a.review, later.review] })))
+    await importBackup(backup, 'merge', db)
+    expect((await db.cards.get('x'))!.reviews).toBe(2)
+    expect(await db.reviews.count()).toBe(2)
+  })
+
+  it('rejects files that are not grind backups', () => {
+    expect(() => parseBackup({ hello: 'world' })).toThrow()
+  })
+
+  it('reminds only after the interval and only with progress', () => {
+    const s = { ...settings, createdAt: NOW.toISOString(), lastBackupAt: null, backupIntervalDays: 3 }
+    expect(backupDue(s, false, addDays(NOW, 10))).toBe(false)
+    expect(backupDue(s, true, addDays(NOW, 2))).toBe(false)
+    expect(backupDue(s, true, addDays(NOW, 3))).toBe(true)
+    expect(backupDue({ ...s, backupSnoozedUntil: addDays(NOW, 5).toISOString() }, true, addDays(NOW, 4))).toBe(false)
+  })
+})
+
+describe('stats', () => {
+  it('computes streaks ending today or yesterday', () => {
+    const m = new Map([dayKey(addDays(NOW, -1)), dayKey(addDays(NOW, -2)), dayKey(addDays(NOW, -4))].map((k) => [k, 1]))
+    expect(streak(m, NOW)).toBe(2)
+    m.set(dayKey(NOW), 1)
+    expect(streak(m, NOW)).toBe(3)
+  })
+  it('puts overdue cards on today in the upcoming load', async () => {
+    const c = { ...(await applyReview(undefined, { questionId: 'a', grade: 3 }, settings, addDays(NOW, -20))).card, due: addDays(startOfDay(NOW), -3) }
+    expect(upcomingLoad([c], new Set(), 14, NOW)[0].count).toBe(1)
+  })
+})

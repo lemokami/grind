@@ -1,0 +1,170 @@
+# Grind: Spaced-Repetition Interview Prep
+
+> This is the source of truth for what we're building and why. If context is lost, start here.
+> Last updated: 2026-12-02. **Status: v1 built, working locally and committed. Next step: deploy (see §9).**
+
+---
+
+## 1. Vision
+
+Grind is a personal, offline-first web app for **daily interview practice** using **spaced repetition**
+(the technique Anki uses). You solve a question today and rate how hard it was. The app then decides
+when you see it again: hard ones come back soon, easy ones drift out to weeks.
+
+| Track | Source | In the app |
+|---|---|---|
+| DSA | LeetCode: Blind 75, NeetCode 150, good easies, curated mediums and hards | 225 |
+| Frontend / UI | GreatFrontEnd UI coding, FE system design, CSS/HTML quiz, React hooks | 88 |
+| JavaScript | GreatFrontEnd JS functions and JS quiz | 99 |
+| SQL | LeetCode Top SQL 50 + DataLemur (free questions) | 104 |
+| System Design (HLD) | Hello Interview core concepts + problem breakdowns | 41 |
+| Low-Level Design | Hello Interview LLD + awesome-low-level-design + 5 of our own concurrency prompts | 43 |
+
+**600 questions in total.** You pick a **level** (**Junior / Senior / Staff**, cumulative) to filter what enters your queue.
+
+All data lives **in the browser** (IndexedDB). There are no accounts and no server. The app reminds you to
+**download a backup** every 3, 5 or 7 days.
+
+### Non-goals (v1)
+- No accounts or cloud sync.
+- No built-in code editor. You solve on the source site, then come back and rate.
+- **No copying question text.** The app stores only metadata: title, link, difficulty, tags, premium flag.
+
+---
+
+## 2. Core user flow
+
+1. **First open:** pick a level, tracks, new questions per day (default 3), backup interval, and whether to hide premium questions.
+2. **Today:** due reviews (oldest first) plus today's new questions, rotated across tracks.
+3. Click a question to open the review panel. **Open question** (key `O`) opens the source in a new tab and starts a timer.
+4. **Rate it:** Again / Hard / Good / Easy (keys `1`–`4`). Each button shows when you'll see the question next.
+   - Ticking "I looked at the solution" caps the rating at Hard.
+   - Notes stay with the question. You can also add a one-off note for each attempt.
+5. A banner appears every N days: **"Time to back up"** → downloads `grind-backup-YYYY-MM-DD.json`.
+
+### What counts as "solving" (decided)
+- **DSA / SQL / JS / UI:** re-solve **fully** from scratch every time. There is no "recall only" mode.
+- **System design / LLD:** spend 30–45 minutes sketching the design yourself, then read the breakdown, then rate how close you were.
+
+---
+
+## 3. Spaced repetition
+
+- **FSRS-7** via `ts-fsrs` v6 (`DefaultScheduler`, wrapped in `src/srs/scheduler.ts`).
+- Tuned for interview questions, not flashcards:
+  - `enableShortTerm: false`: no "see it again in 10 minutes" steps.
+  - Due dates snap to local midnight and are **at least 1 day** out.
+  - Target recall **90%** (adjustable to 85% or 93%). The **max gap is 60 days** (adjustable from 30 to 180).
+- What a brand-new question gets: Again → 1d, Hard → 1d, Good → 5d, Easy → ~54d. Repeated Goods: 5d → ~26d → 60d.
+- Every rating is stored as a review row, so schedules can be recomputed later if the algorithm changes.
+- "Mastered" means the current interval is 21 days or more.
+
+---
+
+## 4. Levels (decided: keep 3)
+
+Levels are cumulative: Senior includes Junior, and Staff includes everything.
+
+| Track | Junior | Senior adds | Staff adds |
+|---|---|---|---|
+| DSA | Blind 75, good easies | Rest of NeetCode 150, curated mediums | Curated hards |
+| Frontend | GFE 75 UI and quiz, easy UI | Medium UI, FE system design (medium) | Hard UI, FE system design (hard) |
+| JavaScript | GFE 75 JS (easy/medium), easy utils | Medium JS, GFE 75 hard | Hard JS (Promise, Immer, MobX…) |
+| SQL | LeetCode SQL 50, DataLemur easy | SQL 50 hard, DataLemur medium | DataLemur hard |
+| System design | Core concepts, easy breakdowns (Bitly, Dropbox…) | Medium breakdowns (Ticketmaster, WhatsApp…) | Hard breakdowns (Uber, Google Docs, Payments…) |
+| LLD | Parking lot, elevator, LRU, vending machine… | Splitwise, chess, pub/sub, BookMyShow… | Ride sharing, brokerage, concurrency prompts |
+
+You can hide any question individually, or add your own questions (custom questions are introduced first).
+
+---
+
+## 5. Content & how it was sourced
+
+The seed data lives in `src/data/*.ts`. Progress is keyed by question `id`, so editing the seeds never breaks saved progress.
+
+- **LeetCode** (`dsa.ts`, `sql.ts`): all 275 slugs were checked against LeetCode's live catalog on 2026-12-02. Every slug exists, every difficulty matches, and the premium flags match (7 premium questions, all marked).
+- **GreatFrontEnd** (`greatfrontend.ts`): taken from greatfrontend.com's question listings, including real difficulty, access tier and importance. It includes all of GFE 75 except 2 entries the site didn't list (73 of 75), plus every high- or medium-importance, free or hard question.
+- **Hello Interview** (`design.ts`): the 32 system design breakdowns with the site's own Easy/Medium/Hard labels, 9 core concepts, and 9 LLD breakdowns. The URLs return 200.
+- **DataLemur** (`sql.ts`): 54 free SQL questions with the site's difficulty labels.
+- **LLD repo:** `ashishps1/awesome-low-level-design/problems/*.md`.
+
+To refresh the content, re-pull the lists, edit the TS files, and bump `SEED_VERSION` in `src/data/index.ts`.
+
+---
+
+## 6. Storage & backup
+
+- **Dexie / IndexedDB** database `grind`, with these tables:
+  - `cards`: `questionId`, the FSRS card, `due`, `introducedAt`, `lastReviewedAt`, `reviews`, `notes`
+  - `reviews`: `++id`, `questionId`, `rating`, `reviewedAt`, `durationSec`, `usedSolution`, `note`
+  - `customQuestions`: user-added questions
+  - `kv`: `settings`
+- `navigator.storage.persist()` is requested on onboarding. Its status is shown in Settings.
+- **Export:** JSON with `app: "grind"`, `schemaVersion: 1`, and all tables.
+- **Import:** validated with zod. **Merge** keeps the most recently reviewed card for each question and de-duplicates reviews. **Replace** wipes everything first (asks you to confirm).
+- **Reminder:** shown once there's at least one review and `now - (lastBackupAt ?? createdAt) ≥ interval`. "Remind me tomorrow" snoozes it.
+
+---
+
+## 7. Screens
+
+Today · Browse (filters: track, level, list, status, search; actions: start/review now, hide, reset, delete custom) · Stats (streak, 26-week heatmap, 14-day load, per-track and per-list progress) · Settings (level, tracks, load, retention, backup/restore, reset everything).
+Works in light and dark mode (follows the system), and on mobile.
+
+---
+
+## 8. Tech stack & running it
+
+Vite 8 · React 19 · TypeScript · Tailwind v4 · React Router 8 (hash routing, so any static host works) · Dexie 4 · ts-fsrs 6 · zod 4 · date-fns 4 · Vitest + fake-indexeddb.
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # 21 tests: seeds, scheduler, queue, backup, stats
+npm run build      # static site in dist/ (relative paths)
+```
+
+Code map: `src/types.ts` · `src/data/` (seeds) · `src/db/db.ts` · `src/srs/scheduler.ts` · `src/lib/{queue,backup,stats,actions,dates}.ts` · `src/pages/*` · `src/components/*`.
+
+---
+
+## 9. Tasks
+
+### Done ✅
+- [x] P0: Vite + React + TS + Tailwind + Vitest project
+- [x] P1: types, Dexie DB, settings, persistent-storage request
+- [x] P2: content for all 6 tracks (600 questions), levels assigned, links verified
+- [x] P3: FSRS scheduler wrapper, interval preview, daily queue with global limit and track rotation (stable through the day)
+- [x] P4: onboarding, Today, review panel (timer, notes, used-solution cap, keyboard shortcuts), Browse, Settings
+- [x] P5: export / import (merge or replace) / reminder banner with snooze, plus round-trip tests
+- [x] P6: streaks, heatmap, 14-day load, progress bars, dark mode, mobile layout
+- [x] Custom questions (pulled forward from P7)
+
+### Next
+- [x] `git init` and a first commit
+- [ ] Deploy (Vercel, Netlify or GitHub Pages; the build is static with relative paths)
+- [ ] Try it for a week, then tune the defaults (new/day, retention, max interval)
+
+### Later / nice-to-have
+- [ ] PWA install + offline (vite-plugin-pwa)
+- [ ] "Save backup to the same file" using the File System Access API (Chrome)
+- [ ] Mock-interview mode: a timed random mix of due and mastered questions
+- [ ] Optional cloud sync (e.g. Supabase), only if local-only becomes painful
+- [ ] Code-split the bundle (about 590 KB unminified JS; fine for now)
+
+---
+
+## 10. Decision log
+
+| Date | Decision | Reason |
+|---|---|---|
+| 2026-12-02 | Local-only (IndexedDB) + JSON backup reminders | No backend, private, free |
+| 2026-12-02 | FSRS-7 via `ts-fsrs`, 4 ratings, at least 1 day, 60-day cap, 90% retention | Modern SRS tuned for long-form questions |
+| 2026-12-02 | Store question metadata and links only | Avoid copying copyrighted or paid content |
+| 2026-12-02 | 3 levels: Junior / Senior / Staff | User decision (no Mid) |
+| 2026-12-02 | SD/LLD: design yourself for 30–45 min, then read the breakdown, then rate | User decision |
+| 2026-12-02 | One global daily new limit, rotated across tracks | User decision |
+| 2026-12-02 | Include premium questions, marked, with a hide setting | User decision |
+| 2026-12-02 | DSA reviews mean a full re-solve, no "recall only" | User decision |
+| 2026-12-02 | "Used solution" caps the rating at Hard | Keeps the schedule honest |
+| 2026-12-02 | Hash routing + relative base | Deploys to any static host with no config |

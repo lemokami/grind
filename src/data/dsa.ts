@@ -1,0 +1,300 @@
+import type { Difficulty, Level, Question } from '../types'
+
+/**
+ * LeetCode questions. Order matters: earlier entries are introduced first.
+ * Format per row: [slug, title, difficulty, pattern, premium?]
+ */
+type Row = [string, string, 'e' | 'm' | 'h', string, boolean?]
+
+const D: Record<string, Difficulty> = { e: 'easy', m: 'medium', h: 'hard' }
+
+// ---- Blind 75 (grouped by pattern) ----
+const BLIND_75: Row[] = [
+  // Arrays & hashing
+  ['two-sum', 'Two Sum', 'e', 'arrays-hashing'],
+  ['contains-duplicate', 'Contains Duplicate', 'e', 'arrays-hashing'],
+  ['valid-anagram', 'Valid Anagram', 'e', 'arrays-hashing'],
+  ['group-anagrams', 'Group Anagrams', 'm', 'arrays-hashing'],
+  ['top-k-frequent-elements', 'Top K Frequent Elements', 'm', 'arrays-hashing'],
+  ['product-of-array-except-self', 'Product of Array Except Self', 'm', 'arrays-hashing'],
+  ['encode-and-decode-strings', 'Encode and Decode Strings', 'm', 'arrays-hashing', true],
+  ['longest-consecutive-sequence', 'Longest Consecutive Sequence', 'm', 'arrays-hashing'],
+  // Two pointers
+  ['valid-palindrome', 'Valid Palindrome', 'e', 'two-pointers'],
+  ['3sum', '3Sum', 'm', 'two-pointers'],
+  ['container-with-most-water', 'Container With Most Water', 'm', 'two-pointers'],
+  // Sliding window
+  ['best-time-to-buy-and-sell-stock', 'Best Time to Buy and Sell Stock', 'e', 'sliding-window'],
+  ['longest-substring-without-repeating-characters', 'Longest Substring Without Repeating Characters', 'm', 'sliding-window'],
+  ['longest-repeating-character-replacement', 'Longest Repeating Character Replacement', 'm', 'sliding-window'],
+  ['minimum-window-substring', 'Minimum Window Substring', 'h', 'sliding-window'],
+  // Stack
+  ['valid-parentheses', 'Valid Parentheses', 'e', 'stack'],
+  // Binary search
+  ['find-minimum-in-rotated-sorted-array', 'Find Minimum in Rotated Sorted Array', 'm', 'binary-search'],
+  ['search-in-rotated-sorted-array', 'Search in Rotated Sorted Array', 'm', 'binary-search'],
+  // Linked list
+  ['reverse-linked-list', 'Reverse Linked List', 'e', 'linked-list'],
+  ['merge-two-sorted-lists', 'Merge Two Sorted Lists', 'e', 'linked-list'],
+  ['linked-list-cycle', 'Linked List Cycle', 'e', 'linked-list'],
+  ['reorder-list', 'Reorder List', 'm', 'linked-list'],
+  ['remove-nth-node-from-end-of-list', 'Remove Nth Node From End of List', 'm', 'linked-list'],
+  ['merge-k-sorted-lists', 'Merge k Sorted Lists', 'h', 'linked-list'],
+  // Trees
+  ['invert-binary-tree', 'Invert Binary Tree', 'e', 'trees'],
+  ['maximum-depth-of-binary-tree', 'Maximum Depth of Binary Tree', 'e', 'trees'],
+  ['same-tree', 'Same Tree', 'e', 'trees'],
+  ['subtree-of-another-tree', 'Subtree of Another Tree', 'e', 'trees'],
+  ['lowest-common-ancestor-of-a-binary-search-tree', 'Lowest Common Ancestor of a BST', 'm', 'trees'],
+  ['binary-tree-level-order-traversal', 'Binary Tree Level Order Traversal', 'm', 'trees'],
+  ['validate-binary-search-tree', 'Validate Binary Search Tree', 'm', 'trees'],
+  ['kth-smallest-element-in-a-bst', 'Kth Smallest Element in a BST', 'm', 'trees'],
+  ['construct-binary-tree-from-preorder-and-inorder-traversal', 'Construct Binary Tree from Preorder and Inorder Traversal', 'm', 'trees'],
+  ['binary-tree-maximum-path-sum', 'Binary Tree Maximum Path Sum', 'h', 'trees'],
+  ['serialize-and-deserialize-binary-tree', 'Serialize and Deserialize Binary Tree', 'h', 'trees'],
+  // Tries
+  ['implement-trie-prefix-tree', 'Implement Trie (Prefix Tree)', 'm', 'tries'],
+  ['design-add-and-search-words-data-structure', 'Design Add and Search Words Data Structure', 'm', 'tries'],
+  ['word-search-ii', 'Word Search II', 'h', 'tries'],
+  // Heap
+  ['find-median-from-data-stream', 'Find Median from Data Stream', 'h', 'heap'],
+  // Backtracking
+  ['word-search', 'Word Search', 'm', 'backtracking'],
+  // Graphs
+  ['number-of-islands', 'Number of Islands', 'm', 'graphs'],
+  ['clone-graph', 'Clone Graph', 'm', 'graphs'],
+  ['pacific-atlantic-water-flow', 'Pacific Atlantic Water Flow', 'm', 'graphs'],
+  ['course-schedule', 'Course Schedule', 'm', 'graphs'],
+  ['number-of-connected-components-in-an-undirected-graph', 'Number of Connected Components in an Undirected Graph', 'm', 'graphs', true],
+  ['graph-valid-tree', 'Graph Valid Tree', 'm', 'graphs', true],
+  ['alien-dictionary', 'Alien Dictionary', 'h', 'graphs', true],
+  // 1-D DP
+  ['climbing-stairs', 'Climbing Stairs', 'e', 'dp-1d'],
+  ['house-robber', 'House Robber', 'm', 'dp-1d'],
+  ['house-robber-ii', 'House Robber II', 'm', 'dp-1d'],
+  ['longest-palindromic-substring', 'Longest Palindromic Substring', 'm', 'dp-1d'],
+  ['palindromic-substrings', 'Palindromic Substrings', 'm', 'dp-1d'],
+  ['decode-ways', 'Decode Ways', 'm', 'dp-1d'],
+  ['coin-change', 'Coin Change', 'm', 'dp-1d'],
+  ['maximum-product-subarray', 'Maximum Product Subarray', 'm', 'dp-1d'],
+  ['word-break', 'Word Break', 'm', 'dp-1d'],
+  ['longest-increasing-subsequence', 'Longest Increasing Subsequence', 'm', 'dp-1d'],
+  ['combination-sum-iv', 'Combination Sum IV', 'm', 'dp-1d'],
+  // 2-D DP
+  ['unique-paths', 'Unique Paths', 'm', 'dp-2d'],
+  ['longest-common-subsequence', 'Longest Common Subsequence', 'm', 'dp-2d'],
+  // Greedy
+  ['maximum-subarray', 'Maximum Subarray', 'm', 'greedy'],
+  ['jump-game', 'Jump Game', 'm', 'greedy'],
+  // Intervals
+  ['insert-interval', 'Insert Interval', 'm', 'intervals'],
+  ['merge-intervals', 'Merge Intervals', 'm', 'intervals'],
+  ['non-overlapping-intervals', 'Non-overlapping Intervals', 'm', 'intervals'],
+  ['meeting-rooms', 'Meeting Rooms', 'e', 'intervals', true],
+  ['meeting-rooms-ii', 'Meeting Rooms II', 'm', 'intervals', true],
+  // Math & geometry
+  ['rotate-image', 'Rotate Image', 'm', 'math-geometry'],
+  ['spiral-matrix', 'Spiral Matrix', 'm', 'math-geometry'],
+  ['set-matrix-zeroes', 'Set Matrix Zeroes', 'm', 'math-geometry'],
+  // Bit manipulation
+  ['number-of-1-bits', 'Number of 1 Bits', 'e', 'bit-manipulation'],
+  ['counting-bits', 'Counting Bits', 'e', 'bit-manipulation'],
+  ['reverse-bits', 'Reverse Bits', 'e', 'bit-manipulation'],
+  ['missing-number', 'Missing Number', 'e', 'bit-manipulation'],
+  ['sum-of-two-integers', 'Sum of Two Integers', 'm', 'bit-manipulation'],
+]
+
+// ---- NeetCode 150 questions that are NOT in Blind 75 ----
+const NEETCODE_EXTRA: Row[] = [
+  ['valid-sudoku', 'Valid Sudoku', 'm', 'arrays-hashing'],
+  ['two-sum-ii-input-array-is-sorted', 'Two Sum II - Input Array Is Sorted', 'm', 'two-pointers'],
+  ['trapping-rain-water', 'Trapping Rain Water', 'h', 'two-pointers'],
+  ['permutation-in-string', 'Permutation in String', 'm', 'sliding-window'],
+  ['sliding-window-maximum', 'Sliding Window Maximum', 'h', 'sliding-window'],
+  ['min-stack', 'Min Stack', 'm', 'stack'],
+  ['evaluate-reverse-polish-notation', 'Evaluate Reverse Polish Notation', 'm', 'stack'],
+  ['generate-parentheses', 'Generate Parentheses', 'm', 'stack'],
+  ['daily-temperatures', 'Daily Temperatures', 'm', 'stack'],
+  ['car-fleet', 'Car Fleet', 'm', 'stack'],
+  ['largest-rectangle-in-histogram', 'Largest Rectangle in Histogram', 'h', 'stack'],
+  ['binary-search', 'Binary Search', 'e', 'binary-search'],
+  ['search-a-2d-matrix', 'Search a 2D Matrix', 'm', 'binary-search'],
+  ['koko-eating-bananas', 'Koko Eating Bananas', 'm', 'binary-search'],
+  ['time-based-key-value-store', 'Time Based Key-Value Store', 'm', 'binary-search'],
+  ['median-of-two-sorted-arrays', 'Median of Two Sorted Arrays', 'h', 'binary-search'],
+  ['copy-list-with-random-pointer', 'Copy List with Random Pointer', 'm', 'linked-list'],
+  ['add-two-numbers', 'Add Two Numbers', 'm', 'linked-list'],
+  ['find-the-duplicate-number', 'Find the Duplicate Number', 'm', 'linked-list'],
+  ['lru-cache', 'LRU Cache', 'm', 'linked-list'],
+  ['reverse-nodes-in-k-group', 'Reverse Nodes in k-Group', 'h', 'linked-list'],
+  ['diameter-of-binary-tree', 'Diameter of Binary Tree', 'e', 'trees'],
+  ['balanced-binary-tree', 'Balanced Binary Tree', 'e', 'trees'],
+  ['binary-tree-right-side-view', 'Binary Tree Right Side View', 'm', 'trees'],
+  ['count-good-nodes-in-binary-tree', 'Count Good Nodes in Binary Tree', 'm', 'trees'],
+  ['kth-largest-element-in-a-stream', 'Kth Largest Element in a Stream', 'e', 'heap'],
+  ['last-stone-weight', 'Last Stone Weight', 'e', 'heap'],
+  ['k-closest-points-to-origin', 'K Closest Points to Origin', 'm', 'heap'],
+  ['kth-largest-element-in-an-array', 'Kth Largest Element in an Array', 'm', 'heap'],
+  ['task-scheduler', 'Task Scheduler', 'm', 'heap'],
+  ['design-twitter', 'Design Twitter', 'm', 'heap'],
+  ['subsets', 'Subsets', 'm', 'backtracking'],
+  ['combination-sum', 'Combination Sum', 'm', 'backtracking'],
+  ['permutations', 'Permutations', 'm', 'backtracking'],
+  ['subsets-ii', 'Subsets II', 'm', 'backtracking'],
+  ['combination-sum-ii', 'Combination Sum II', 'm', 'backtracking'],
+  ['palindrome-partitioning', 'Palindrome Partitioning', 'm', 'backtracking'],
+  ['letter-combinations-of-a-phone-number', 'Letter Combinations of a Phone Number', 'm', 'backtracking'],
+  ['n-queens', 'N-Queens', 'h', 'backtracking'],
+  ['max-area-of-island', 'Max Area of Island', 'm', 'graphs'],
+  ['surrounded-regions', 'Surrounded Regions', 'm', 'graphs'],
+  ['rotting-oranges', 'Rotting Oranges', 'm', 'graphs'],
+  ['walls-and-gates', 'Walls and Gates', 'm', 'graphs', true],
+  ['course-schedule-ii', 'Course Schedule II', 'm', 'graphs'],
+  ['redundant-connection', 'Redundant Connection', 'm', 'graphs'],
+  ['word-ladder', 'Word Ladder', 'h', 'graphs'],
+  ['reconstruct-itinerary', 'Reconstruct Itinerary', 'h', 'advanced-graphs'],
+  ['min-cost-to-connect-all-points', 'Min Cost to Connect All Points', 'm', 'advanced-graphs'],
+  ['network-delay-time', 'Network Delay Time', 'm', 'advanced-graphs'],
+  ['swim-in-rising-water', 'Swim in Rising Water', 'h', 'advanced-graphs'],
+  ['cheapest-flights-within-k-stops', 'Cheapest Flights Within K Stops', 'm', 'advanced-graphs'],
+  ['min-cost-climbing-stairs', 'Min Cost Climbing Stairs', 'e', 'dp-1d'],
+  ['partition-equal-subset-sum', 'Partition Equal Subset Sum', 'm', 'dp-1d'],
+  ['best-time-to-buy-and-sell-stock-with-cooldown', 'Best Time to Buy and Sell Stock with Cooldown', 'm', 'dp-2d'],
+  ['coin-change-ii', 'Coin Change II', 'm', 'dp-2d'],
+  ['target-sum', 'Target Sum', 'm', 'dp-2d'],
+  ['interleaving-string', 'Interleaving String', 'm', 'dp-2d'],
+  ['longest-increasing-path-in-a-matrix', 'Longest Increasing Path in a Matrix', 'h', 'dp-2d'],
+  ['distinct-subsequences', 'Distinct Subsequences', 'h', 'dp-2d'],
+  ['edit-distance', 'Edit Distance', 'm', 'dp-2d'],
+  ['burst-balloons', 'Burst Balloons', 'h', 'dp-2d'],
+  ['regular-expression-matching', 'Regular Expression Matching', 'h', 'dp-2d'],
+  ['jump-game-ii', 'Jump Game II', 'm', 'greedy'],
+  ['gas-station', 'Gas Station', 'm', 'greedy'],
+  ['hand-of-straights', 'Hand of Straights', 'm', 'greedy'],
+  ['merge-triplets-to-form-target-triplet', 'Merge Triplets to Form Target Triplet', 'm', 'greedy'],
+  ['partition-labels', 'Partition Labels', 'm', 'greedy'],
+  ['valid-parenthesis-string', 'Valid Parenthesis String', 'm', 'greedy'],
+  ['minimum-interval-to-include-each-query', 'Minimum Interval to Include Each Query', 'h', 'intervals'],
+  ['happy-number', 'Happy Number', 'e', 'math-geometry'],
+  ['plus-one', 'Plus One', 'e', 'math-geometry'],
+  ['powx-n', 'Pow(x, n)', 'm', 'math-geometry'],
+  ['multiply-strings', 'Multiply Strings', 'm', 'math-geometry'],
+  ['detect-squares', 'Detect Squares', 'm', 'math-geometry'],
+  ['single-number', 'Single Number', 'e', 'bit-manipulation'],
+  ['reverse-integer', 'Reverse Integer', 'm', 'bit-manipulation'],
+]
+
+// ---- Really good easies (fundamentals that show up often) ----
+const GOOD_EASIES: Row[] = [
+  ['merge-sorted-array', 'Merge Sorted Array', 'e', 'two-pointers'],
+  ['move-zeroes', 'Move Zeroes', 'e', 'two-pointers'],
+  ['majority-element', 'Majority Element', 'e', 'arrays-hashing'],
+  ['ransom-note', 'Ransom Note', 'e', 'arrays-hashing'],
+  ['first-bad-version', 'First Bad Version', 'e', 'binary-search'],
+  ['implement-queue-using-stacks', 'Implement Queue using Stacks', 'e', 'stack'],
+  ['palindrome-linked-list', 'Palindrome Linked List', 'e', 'linked-list'],
+  ['symmetric-tree', 'Symmetric Tree', 'e', 'trees'],
+  ['path-sum', 'Path Sum', 'e', 'trees'],
+  ['flood-fill', 'Flood Fill', 'e', 'graphs'],
+  ['longest-common-prefix', 'Longest Common Prefix', 'e', 'arrays-hashing'],
+  ['isomorphic-strings', 'Isomorphic Strings', 'e', 'arrays-hashing'],
+]
+
+// ---- Curated mediums beyond NeetCode 150 (very common in interviews) ----
+const EXTRA_MEDIUMS: Row[] = [
+  ['subarray-sum-equals-k', 'Subarray Sum Equals K', 'm', 'prefix-sum'],
+  ['continuous-subarray-sum', 'Continuous Subarray Sum', 'm', 'prefix-sum'],
+  ['sort-colors', 'Sort Colors', 'm', 'two-pointers'],
+  ['next-permutation', 'Next Permutation', 'm', 'arrays-hashing'],
+  ['rotate-array', 'Rotate Array', 'm', 'arrays-hashing'],
+  ['insert-delete-getrandom-o1', 'Insert Delete GetRandom O(1)', 'm', 'design'],
+  ['decode-string', 'Decode String', 'm', 'stack'],
+  ['asteroid-collision', 'Asteroid Collision', 'm', 'stack'],
+  ['online-stock-span', 'Online Stock Span', 'm', 'stack'],
+  ['find-peak-element', 'Find Peak Element', 'm', 'binary-search'],
+  ['find-first-and-last-position-of-element-in-sorted-array', 'Find First and Last Position of Element in Sorted Array', 'm', 'binary-search'],
+  ['kth-smallest-element-in-a-sorted-matrix', 'Kth Smallest Element in a Sorted Matrix', 'm', 'binary-search'],
+  ['binary-tree-zigzag-level-order-traversal', 'Binary Tree Zigzag Level Order Traversal', 'm', 'trees'],
+  ['flatten-binary-tree-to-linked-list', 'Flatten Binary Tree to Linked List', 'm', 'trees'],
+  ['path-sum-iii', 'Path Sum III', 'm', 'trees'],
+  ['all-nodes-distance-k-in-binary-tree', 'All Nodes Distance K in Binary Tree', 'm', 'trees'],
+  ['lowest-common-ancestor-of-a-binary-tree', 'Lowest Common Ancestor of a Binary Tree', 'm', 'trees'],
+  ['top-k-frequent-words', 'Top K Frequent Words', 'm', 'heap'],
+  ['find-k-pairs-with-smallest-sums', 'Find K Pairs with Smallest Sums', 'm', 'heap'],
+  ['accounts-merge', 'Accounts Merge', 'm', 'graphs'],
+  ['evaluate-division', 'Evaluate Division', 'm', 'graphs'],
+  ['is-graph-bipartite', 'Is Graph Bipartite?', 'm', 'graphs'],
+  ['number-of-provinces', 'Number of Provinces', 'm', 'graphs'],
+  ['open-the-lock', 'Open the Lock', 'm', 'graphs'],
+  ['snakes-and-ladders', 'Snakes and Ladders', 'm', 'graphs'],
+  ['shortest-path-in-binary-matrix', 'Shortest Path in Binary Matrix', 'm', 'graphs'],
+  ['maximal-square', 'Maximal Square', 'm', 'dp-2d'],
+  ['minimum-path-sum', 'Minimum Path Sum', 'm', 'dp-2d'],
+  ['longest-palindromic-subsequence', 'Longest Palindromic Subsequence', 'm', 'dp-2d'],
+  ['minimum-number-of-arrows-to-burst-balloons', 'Minimum Number of Arrows to Burst Balloons', 'm', 'intervals'],
+  ['random-pick-with-weight', 'Random Pick with Weight', 'm', 'prefix-sum'],
+  ['basic-calculator-ii', 'Basic Calculator II', 'm', 'stack'],
+]
+
+// ---- Curated hards (staff / top-tier) ----
+const EXTRA_HARDS: Row[] = [
+  ['first-missing-positive', 'First Missing Positive', 'h', 'arrays-hashing'],
+  ['basic-calculator', 'Basic Calculator', 'h', 'stack'],
+  ['longest-valid-parentheses', 'Longest Valid Parentheses', 'h', 'stack'],
+  ['maximal-rectangle', 'Maximal Rectangle', 'h', 'stack'],
+  ['sliding-window-median', 'Sliding Window Median', 'h', 'heap'],
+  ['ipo', 'IPO', 'h', 'heap'],
+  ['minimum-cost-to-hire-k-workers', 'Minimum Cost to Hire K Workers', 'h', 'heap'],
+  ['trapping-rain-water-ii', 'Trapping Rain Water II', 'h', 'heap'],
+  ['split-array-largest-sum', 'Split Array Largest Sum', 'h', 'binary-search'],
+  ['count-of-smaller-numbers-after-self', 'Count of Smaller Numbers After Self', 'h', 'divide-conquer'],
+  ['the-skyline-problem', 'The Skyline Problem', 'h', 'heap'],
+  ['lfu-cache', 'LFU Cache', 'h', 'design'],
+  ['all-oone-data-structure', 'All O`one Data Structure', 'h', 'design'],
+  ['maximum-frequency-stack', 'Maximum Frequency Stack', 'h', 'design'],
+  ['word-ladder-ii', 'Word Ladder II', 'h', 'graphs'],
+  ['critical-connections-in-a-network', 'Critical Connections in a Network', 'h', 'graphs'],
+  ['bus-routes', 'Bus Routes', 'h', 'graphs'],
+  ['shortest-path-visiting-all-nodes', 'Shortest Path Visiting All Nodes', 'h', 'graphs'],
+  ['parallel-courses-iii', 'Parallel Courses III', 'h', 'graphs'],
+  ['wildcard-matching', 'Wildcard Matching', 'h', 'dp-2d'],
+  ['russian-doll-envelopes', 'Russian Doll Envelopes', 'h', 'dp-1d'],
+  ['frog-jump', 'Frog Jump', 'h', 'dp-2d'],
+  ['candy', 'Candy', 'h', 'greedy'],
+  ['minimum-number-of-refueling-stops', 'Minimum Number of Refueling Stops', 'h', 'greedy'],
+  ['shortest-subarray-with-sum-at-least-k', 'Shortest Subarray with Sum at Least K', 'h', 'monotonic-queue'],
+  ['constrained-subsequence-sum', 'Constrained Subsequence Sum', 'h', 'monotonic-queue'],
+  ['sudoku-solver', 'Sudoku Solver', 'h', 'backtracking'],
+  ['palindrome-pairs', 'Palindrome Pairs', 'h', 'tries'],
+  ['max-points-on-a-line', 'Max Points on a Line', 'h', 'math-geometry'],
+  ['text-justification', 'Text Justification', 'h', 'simulation'],
+]
+
+const lc = (slug: string) => `https://leetcode.com/problems/${slug}/`
+
+function make(rows: Row[], list: string, levelFor: (d: 'e' | 'm' | 'h') => Level, start: number, extraLists: (slug: string) => string[] = () => []): Question[] {
+  return rows.map(([slug, title, d, pattern, premium], i) => ({
+    id: `lc-${slug}`,
+    track: 'dsa',
+    title,
+    url: lc(slug),
+    source: 'leetcode',
+    difficulty: D[d],
+    level: levelFor(d),
+    lists: [list, ...extraLists(slug)],
+    tags: [pattern],
+    order: start + i,
+    premium: premium || undefined,
+  }))
+}
+
+// Blind 75 questions that are also in NeetCode 150 (everything except Combination Sum IV).
+const notInNeetcode = new Set(['combination-sum-iv'])
+
+export const DSA_QUESTIONS: Question[] = [
+  ...make(BLIND_75, 'blind75', () => 'junior', 0, (s) => (notInNeetcode.has(s) ? [] : ['neetcode150'])),
+  ...make(GOOD_EASIES, 'good-easies', () => 'junior', 1000),
+  ...make(NEETCODE_EXTRA, 'neetcode150', () => 'senior', 2000),
+  ...make(EXTRA_MEDIUMS, 'curated-mediums', () => 'senior', 3000),
+  ...make(EXTRA_HARDS, 'curated-hards', () => 'staff', 4000),
+]
