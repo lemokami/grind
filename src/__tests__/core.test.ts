@@ -214,3 +214,34 @@ describe('question sets', () => {
     expect(p.has(SEED_QUESTIONS.find((x) => x.set === 'dsa-blind75')!)).toBe(false)
   })
 })
+
+describe('week projection', () => {
+  it('plans new questions for every day with no repeats, rotating tracks', async () => {
+    const { projectWeek } = await import('../lib/queue')
+    const s = { ...settings, newPerDay: 3, sets: null }
+    const week = projectWeek(SEED_QUESTIONS, [], s, NOW)
+    expect(week).toHaveLength(7)
+    for (const d of week) expect(d.fresh).toHaveLength(3)
+    const ids = week.flatMap((d) => d.fresh.map((x) => x.id))
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(new Set(week[1].fresh.map((x) => x.track)).size).toBe(3)
+  })
+  it('includes real reviews on the day they fall due', async () => {
+    const { projectWeek } = await import('../lib/queue')
+    const r = await applyReview(undefined, { questionId: 'lc-two-sum', grade: 3 }, settings, NOW)
+    const week = projectWeek(SEED_QUESTIONS, [r.card], { ...settings, sets: null }, NOW)
+    const day = week.find((d) => d.due.some((x) => x.question.id === 'lc-two-sum'))
+    expect(day && dayKey(day.date)).toBe(dayKey(r.card.due))
+  })
+})
+
+describe('timer', () => {
+  it('formats clocks and sums paused runs', async () => {
+    const { formatClock, elapsedMs } = await import('../lib/timer')
+    expect(formatClock(0)).toBe('0:00')
+    expect(formatClock(65)).toBe('1:05')
+    expect(formatClock(3725)).toBe('1:02:05')
+    expect(elapsedMs({ accumulatedMs: 60_000, startedAt: 1000 }, 31_000)).toBe(90_000)
+    expect(elapsedMs({ accumulatedMs: 60_000, startedAt: null }, 31_000)).toBe(60_000)
+  })
+})

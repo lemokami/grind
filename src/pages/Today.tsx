@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { format, startOfWeek } from 'date-fns'
 import { ArrowUp, ArrowUpRight, Check, ChevronRight, Clock, Plus, Sparkles } from 'lucide-react'
@@ -6,9 +6,10 @@ import type { AppData } from '../hooks/useAppData'
 import type { CardRecord, Question } from '../types'
 import { TRACKS } from '../types'
 import { planOf } from '../data/sets'
-import { buildToday, eligibleNew } from '../lib/queue'
+import { buildToday, eligibleNew, projectWeek } from '../lib/queue'
+import { hasTimer } from '../lib/timer'
 import { reviewsByDay, streak } from '../lib/stats'
-import { addDays, dayKey, daysBetween, endOfToday, startOfDay } from '../lib/dates'
+import { addDays, dayKey, daysBetween, startOfDay } from '../lib/dates'
 import { downloadBackup } from '../lib/backup'
 import { MASTERED_DAYS, currentIntervalDays } from '../srs/scheduler'
 import { ReviewPanel } from '../components/ReviewPanel'
@@ -57,6 +58,14 @@ export function Today({ data }: { data: AppData }) {
   const today = startOfDay(now)
 
   const queue = useMemo(() => buildToday(questions, cards, settings), [questions, cards, settings])
+  const week = useMemo(() => projectWeek(questions, cards, settings), [questions, cards, settings])
+  // Re-render when a question's timer starts/stops so "In progress" badges stay current.
+  const [timerTick, setTimerTick] = useState(0)
+  useEffect(() => {
+    const on = () => setTimerTick((n) => n + 1)
+    window.addEventListener('grind:timer', on)
+    return () => window.removeEventListener('grind:timer', on)
+  }, [])
   const byDay = useMemo(() => reviewsByDay(reviews), [reviews])
 
   // ---- stats ----
@@ -81,35 +90,27 @@ export function Today({ data }: { data: AppData }) {
       return [
         ...queue.due.map(({ question, card }) => {
           const overdue = daysBetween(card.due, today)
-          return { question, card, lead: trackOf(question.track).code, status: overdue > 0 ? { label: `${overdue}d overdue`, tone: 'amber' as Tone } : { label: 'Review', tone: 'green' as Tone } }
+          return { question, card, lead: trackOf(question.track).code, status: hasTimer(question.id) ? { label: 'In progress', tone: 'lime' as Tone } : overdue > 0 ? { label: `${overdue}d overdue`, tone: 'amber' as Tone } : { label: 'Review', tone: 'green' as Tone } }
         }),
-        ...queue.fresh.map((question) => ({ question, lead: trackOf(question.track).code, status: { label: 'New', tone: 'violet' as Tone } })),
+        ...queue.fresh.map((question) => ({ question, lead: trackOf(question.track).code, status: hasTimer(question.id) ? { label: 'In progress', tone: 'lime' as Tone } : { label: 'New', tone: 'violet' as Tone } })),
       ]
     }
     if (tab === 'week') {
-      const end = addDays(today, 7)
-      const tomorrow = endOfToday(now)
-      return cards
-        .filter((c) => c.due >= tomorrow && c.due < end && !settings.hiddenIds.includes(c.questionId))
-        .sort((a, b) => a.due.getTime() - b.due.getTime())
-        .map((card) => ({ question: questionById.get(card.questionId)!, card, lead: format(card.due, 'EEE'), status: { label: 'Scheduled', tone: 'neutral' as Tone } }))
-        .filter((r) => r.question)
+      return week.slice(1).flatMap((d) => [
+        ...d.due.map(({ question, card }) => ({ question, card, lead: format(d.date, 'EEE'), status: { label: 'Review', tone: 'green' as Tone } })),
+        ...d.fresh.map((question) => ({ question, lead: format(d.date, 'EEE'), status: { label: 'New', tone: 'violet' as Tone } })),
+      ])
     }
-    const todays = new Set(queue.fresh.map((q) => q.id))
+    const planned = new Set(week.flatMap((d) => d.fresh.map((q) => q.id)))
     return eligibleNew(questions, cardById, settings)
-      .filter((q) => !todays.has(q.id))
+      .filter((q) => !planned.has(q.id))
       .slice(0, 8)
-      .map((question) => ({ question, lead: trackOf(question.track).code, status: { label: 'Up next', tone: 'violet' as Tone } }))
+      .map((question) => ({ question, lead: trackOf(question.track).code, status: { label: 'Later', tone: 'neutral' as Tone } }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, queue, cards, questions, cardById, settings])
+  }, [tab, queue, week, cards, questions, cardById, settings, timerTick])
 
   // ---- week at a glance ----
-  const glance = Array.from({ length: 5 }, (_, i) => {
-    const d = addDays(today, i)
-    if (i === 0) return { d, count: remaining + doneToday, done: doneToday }
-    const count = cards.filter((c) => dayKey(c.due) === dayKey(d) && !settings.hiddenIds.includes(c.questionId)).length
-    return { d, count, done: 0 }
-  })
+  const glance = week.slice(0, 5).map((w, i) => ({ d: w.date, count: w.due.length + w.fresh.length + (i === 0 ? doneToday : 0), done: i === 0 ? doneToday : 0 }))
 
   // ---- focus suggestion: patterns you struggled with in the last 30 days ----
   const weakSpots = useMemo(() => {
@@ -170,16 +171,16 @@ export function Today({ data }: { data: AppData }) {
           </div>
 
           <div className="mt-7 grid gap-3 @sm:grid-cols-2 @xl:grid-cols-4">
-            <div className="group relative min-h-[188px] rounded-2xl bg-zinc-100">
-              <div className="dashed absolute inset-0 flex -rotate-2 flex-col border-ink bg-lime p-5 transition-transform duration-500 ease-snappy group-hover:-translate-y-1 group-hover:rotate-0">
-                <p className="truncate text-[15px] font-medium">Time logged</p>
-                <p className="mt-auto pt-4 text-[38px] font-semibold leading-none tracking-tight">
-                  <Duration minutes={minutesThisWeek} rollUp />
-                </p>
-                <div className="mt-4">
-                  <Dots filled={activeDaysThisWeek} total={7} color="bg-ink" empty="bg-ink/15" size="size-2.5" />
-                </div>
-                <span className="mt-4 inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-lg bg-ink px-2.5 py-1 text-xs font-semibold text-white">
+            <div className="flex min-h-[188px] flex-col rounded-2xl border border-dashed border-ink bg-lime p-5">
+              <p className="truncate text-[15px] font-medium">Time logged</p>
+              <p className="mt-auto flex items-baseline gap-2 pt-6 text-[38px] font-semibold leading-none tracking-tight">
+                <Duration minutes={minutesThisWeek} rollUp />
+              </p>
+              <div className="mt-4">
+                <Dots filled={activeDaysThisWeek} total={7} color="bg-ink" empty="bg-ink/15" size="size-2" />
+              </div>
+              <div className="mt-4">
+                <span className="inline-flex w-fit items-center gap-1 whitespace-nowrap rounded-lg bg-ink px-2.5 py-1 text-xs font-medium text-white">
                   <ArrowUp className="size-3" />
                   {change == null ? `${activeDaysThisWeek}/7 days` : `${change >= 0 ? '+' : ''}${change}% vs last wk`}
                 </span>
@@ -245,7 +246,7 @@ export function Today({ data }: { data: AppData }) {
           <ul key={tab} className="mt-5 space-y-2.5">
             {rows.length === 0 && (
               <li>
-                <Empty title={tab === 'today' ? 'All done for today 🎉' : tab === 'week' ? 'Nothing scheduled this week' : 'No more new questions at your level'}>
+                <Empty title={tab === 'today' ? 'All done for today 🎉' : tab === 'week' ? 'Nothing planned for the rest of the week' : 'No more new questions at your level'}>
                   {tab === 'today' && (
                     <>
                       Come back tomorrow, or pick something from{' '}

@@ -1,7 +1,7 @@
 import type { CardRecord, Question, Settings, Track } from '../types'
 import { TRACKS } from '../types'
 import { planOf } from '../data/sets'
-import { dayKey, endOfToday } from './dates'
+import { addDays, dayKey, endOfToday, startOfDay } from './dates'
 
 export interface TodayQueue {
   due: { question: Question; card: CardRecord }[]
@@ -73,4 +73,47 @@ export function buildToday(questions: Question[], cardList: CardRecord[], settin
   fresh = fresh.slice(0, Math.max(0, settings.newPerDay - newDoneToday))
 
   return { due, fresh, newDoneToday, reviewedToday }
+}
+
+export interface DayPlan {
+  date: Date
+  due: { question: Question; card: CardRecord }[]
+  fresh: Question[]
+  /** Only for today: how many were already done. */
+  done: number
+}
+
+/**
+ * The plan for the next `days` days: reviews that fall due each day plus the new
+ * questions each day would introduce. Future new picks are simulated by pretending
+ * earlier days' picks were started on their day, so the rotation carries on.
+ */
+export function projectWeek(questions: Question[], cardList: CardRecord[], settings: Settings, now = new Date(), days = 7): DayPlan[] {
+  const today = buildToday(questions, cardList, settings, now)
+  const out: DayPlan[] = [{ date: startOfDay(now), due: today.due, fresh: today.fresh, done: today.reviewedToday }]
+  const byId = new Map(questions.map((q) => [q.id, q]))
+  const hidden = new Set(settings.hiddenIds)
+  const plan = planOf(settings)
+  let simulated = [...cardList]
+  let pending = today.fresh
+
+  for (let i = 1; i < days; i++) {
+    const prev = addDays(startOfDay(now), i - 1)
+    // Treat yesterday's (simulated) picks as started that day; they won't come due within the week window here.
+    simulated = simulated.concat(pending.map((q) => stubCard(q.id, prev)))
+    const date = addDays(startOfDay(now), i)
+    const { fresh } = buildToday(questions, simulated, settings, new Date(date.getTime() + 12 * 3600e3))
+    const due = cardList
+      .filter((c) => dayKey(c.due) === dayKey(date) && !hidden.has(c.questionId))
+      .map((card) => ({ card, question: byId.get(card.questionId)! }))
+      .filter((x) => x.question && plan.has(x.question))
+    out.push({ date, due, fresh, done: 0 })
+    pending = fresh
+  }
+  return out
+}
+
+function stubCard(questionId: string, day: Date): CardRecord {
+  const far = addDays(day, 3650)
+  return { questionId, due: far, introducedAt: day, lastReviewedAt: day, reviews: 0, notes: '', fsrs: {} as CardRecord['fsrs'] }
 }

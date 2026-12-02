@@ -5,14 +5,17 @@ import { previewIntervals, type Grade } from '../srs/scheduler'
 import { rateQuestion, saveNotes } from '../lib/actions'
 import { daysBetween, formatInterval, startOfDay } from '../lib/dates'
 import { toast } from './Toast'
-import { ExternalLink, Timer, X } from 'lucide-react'
-import { QuestionMeta, TrackBadge, cx } from './bits'
+import { createPortal } from 'react-dom'
+import { ExternalLink, Pause, Play, RotateCcw, Timer as TimerIcon, X } from 'lucide-react'
+import { clearTimer, formatClock, useQuestionTimer } from '../lib/timer'
+import { QuestionMeta, TrackBadge, cx, trackOf } from './bits'
 
 const HOW_TO: Record<string, string> = {
   dsa: 'Re-solve it fully from scratch (no peeking at your old code). Rate honestly: Again if you could not get a working solution.',
   frontend: 'Build it end-to-end in the GreatFrontEnd editor. Rate on how cleanly you got to a working, accessible solution.',
   javascript: 'Implement it from scratch and run the tests. Rate on how cleanly you got every case passing.',
   sql: 'Write the query from scratch and run it against the examples.',
+  backend: 'Explain it out loud or on paper first (how it works, how it scales, how it fails, when not to use it), or solve the problem from scratch. Then check the source and rate how close you were.',
   'system-design': 'Spend 30–45 min sketching the design yourself first (requirements → API → data → high-level → deep dives). Then read the breakdown and rate how close you were.',
   lld: 'Spend 30–45 min sketching classes, interfaces and key flows yourself first. Then compare with the reference and rate how close you were.',
 }
@@ -31,11 +34,6 @@ const RATING_HELP: Record<Grade, string> = {
   4: 'Trivial, instant',
 }
 
-function fmtTime(s: number) {
-  const m = Math.floor(s / 60)
-  return `${m}:${String(s % 60).padStart(2, '0')}`
-}
-
 export function ReviewPanel({
   question,
   card,
@@ -48,8 +46,8 @@ export function ReviewPanel({
   onClose: (rated: boolean) => void
 }) {
   const [preview, setPreview] = useState<Record<Grade, number> | null>(null)
-  const [startedAt, setStartedAt] = useState<number | null>(null)
-  const [elapsed, setElapsed] = useState(0)
+  const timer = useQuestionTimer(question.id)
+  const targetMin = trackOf(question.track).minutes
   const [usedSolution, setUsedSolution] = useState(false)
   const [notes, setNotes] = useState(card?.notes ?? '')
   const [note, setNote] = useState('')
@@ -70,15 +68,9 @@ export function ReviewPanel({
     previewIntervals(card?.fsrs, settings).then(setPreview)
   }, [card, settings])
 
-  useEffect(() => {
-    if (startedAt == null) return
-    const t = setInterval(() => setElapsed(Math.floor((Date.now() - startedAt) / 1000)), 1000)
-    return () => clearInterval(t)
-  }, [startedAt])
-
   const openQuestion = () => {
     if (question.url) window.open(question.url, '_blank', 'noopener,noreferrer')
-    if (startedAt == null) setStartedAt(Date.now())
+    timer.start()
   }
 
   const rate = async (g: Grade) => {
@@ -90,11 +82,12 @@ export function ReviewPanel({
     const saved = await rateQuestion({
       questionId: question.id,
       grade: g,
-      durationSec: startedAt ? elapsed : undefined,
+      durationSec: timer.elapsedSec > 0 ? timer.elapsedSec : undefined,
       usedSolution,
       note: note.trim(),
     })
     if (notes && !card) await saveNotes(saved.questionId, notes)
+    clearTimer(question.id)
     const days = daysBetween(startOfDay(new Date()), saved.due)
     const shown = (usedSolution ? Math.min(g, 2) : g) as Grade
     toast(`${RATING_LABELS[shown]} · ${question.title}`, `Next review ${days <= 1 ? 'tomorrow' : `in ${formatInterval(days)}`}`)
@@ -110,6 +103,7 @@ export function ReviewPanel({
       if (e.key === 'Escape') close(false)
       if (['1', '2', '3', '4'].includes(e.key)) rate(Number(e.key) as Grade)
       if (e.key === 'o' && question.url) openQuestion()
+      if (e.key === 't') timer.toggle()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -119,7 +113,11 @@ export function ReviewPanel({
     dialogRef.current?.focus()
   }, [])
 
-  return (
+  const over = timer.elapsedSec > targetMin * 60
+  const pct = Math.min(100, (timer.elapsedSec / (targetMin * 60)) * 100)
+
+  // Portal to <body>: animated ancestors (page transitions) would otherwise trap position: fixed.
+  return createPortal(
     <div className="overlay fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" data-closing={closing || undefined} onClick={() => close(false)}>
       <div
         ref={dialogRef}
@@ -128,42 +126,63 @@ export function ReviewPanel({
         aria-modal="true"
         aria-labelledby="review-title"
         data-closing={closing || undefined}
-        className="dialog panel max-h-[94vh] w-full max-w-2xl overflow-y-auto rounded-b-none p-6 shadow-2xl outline-none sm:rounded-[28px] sm:p-7"
+        className="dialog panel max-h-[94vh] w-full max-w-2xl overflow-y-auto rounded-b-none shadow-2xl outline-none sm:rounded-[28px]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex min-w-0 gap-3">
+        {/* Pinned header: title, timer and close stay visible while scrolling to the ratings. */}
+        <div className="sticky top-0 z-10 border-b border-zinc-100 bg-white/95 px-6 pt-6 pb-4 backdrop-blur-md sm:px-7">
+          <div className="flex items-start gap-3">
             <TrackBadge track={question.track} className="size-11 text-xs" />
-            <div className="min-w-0">
-              <h2 id="review-title" className="text-[22px] font-semibold leading-tight tracking-tight">
+            <div className="min-w-0 flex-1">
+              <h2 id="review-title" className="text-[20px] font-semibold leading-tight tracking-tight text-pretty sm:text-[22px]">
                 {question.title}
               </h2>
               <div className="mt-2">
                 <QuestionMeta q={question} />
               </div>
             </div>
+            <button className="press flex size-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 hover:bg-zinc-50" onClick={() => close(false)} aria-label="Close">
+              <X className="size-4" />
+            </button>
           </div>
-          <button className="press flex size-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 hover:bg-zinc-50" onClick={() => close(false)} aria-label="Close">
-            <X className="size-4" />
-          </button>
+
+          <div className="mt-4 flex items-center gap-3">
+            <div className={cx('flex items-center gap-2 rounded-xl p-1 pl-3 transition-colors duration-300', over ? 'bg-amber-100' : 'bg-lime')}>
+              <TimerIcon className="size-4 shrink-0" />
+              <span className="min-w-[4.5ch] text-[17px] font-semibold tabular-nums" aria-live="off" aria-label={`Elapsed ${formatClock(timer.elapsedSec)}`}>
+                {formatClock(timer.elapsedSec)}
+              </span>
+              <span className="hidden text-xs text-ink/60 sm:inline">/ {targetMin}m</span>
+              <button className="press flex size-8 items-center justify-center rounded-lg bg-ink text-white" onClick={timer.toggle} aria-label={timer.running ? 'Pause timer' : 'Start timer'} title={`${timer.running ? 'Pause' : 'Start'} (T)`}>
+                {timer.running ? <Pause className="size-3.5" fill="currentColor" /> : <Play className="size-3.5" fill="currentColor" />}
+              </button>
+              {timer.elapsedSec > 0 && (
+                <button className="press flex size-8 items-center justify-center rounded-lg text-ink/70 hover:bg-ink/10" onClick={timer.reset} aria-label="Reset timer" title="Reset timer">
+                  <RotateCcw className="size-3.5" />
+                </button>
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="h-1.5 overflow-hidden rounded-full bg-zinc-100" role="progressbar" aria-label="Time against target" aria-valuemin={0} aria-valuemax={targetMin * 60} aria-valuenow={timer.elapsedSec}>
+                <div className={cx('h-full rounded-full transition-[width] duration-700 ease-linear', over ? 'bg-amber-500' : 'bg-ink')} style={{ width: `${pct}%` }} />
+              </div>
+              <p className="mt-1 truncate text-xs text-zinc-500">
+                {timer.running ? (over ? `Over the ${targetMin} min target` : `Target ${targetMin} min`) : timer.elapsedSec ? 'Paused · keeps your time if you close this' : 'Starts when you open the question'}
+              </p>
+            </div>
+          </div>
         </div>
 
-        {question.prompt && <p className="row mt-5 p-4 text-[15px]">{question.prompt}</p>}
+        <div className="px-6 pb-6 pt-5 sm:px-7 sm:pb-7">
+        {question.prompt && <p className="row mb-5 p-4 text-[15px]">{question.prompt}</p>}
 
-        <div className="mt-5 flex flex-wrap items-center gap-3">
-          {question.url ? (
+        <div className="flex flex-wrap items-center gap-3">
+          {question.url && (
             <button className="btn btn-primary h-12 px-5 text-[15px]" onClick={openQuestion}>
               Open question <ExternalLink className="size-4" />
               <kbd className="rounded-md bg-white/15 px-1.5 text-[11px]">O</kbd>
             </button>
-          ) : (
-            <button className="btn btn-primary h-12 px-5 text-[15px]" onClick={() => setStartedAt(Date.now())} disabled={startedAt != null}>
-              Start timer
-            </button>
           )}
-          <span className="flex h-12 items-center gap-2 rounded-xl bg-lime px-4 font-semibold tabular-nums" aria-label="Elapsed time">
-            <Timer className="size-4" /> {startedAt ? fmtTime(elapsed) : '0:00'}
-          </span>
           {card && (
             <span className="text-sm text-zinc-500">
               Reviewed {card.reviews}× · last {card.lastReviewedAt.toLocaleDateString()}
@@ -212,7 +231,9 @@ export function ReviewPanel({
             })}
           </div>
         </div>
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
