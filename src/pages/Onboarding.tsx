@@ -3,8 +3,9 @@ import { ArrowLeft, ArrowRight, Check, Minus, Plus, Repeat, Sparkles, Star, Targ
 import { saveSettings, requestPersistentStorage } from '../db/db'
 import { LEVELS, LEVEL_RANK, TRACKS, type Level, type Question, type Settings, type Track } from '../types'
 import { buildToday } from '../lib/queue'
-import { AnimatedNumber, Segmented, cx, questionSubtitle, stagger, trackOf } from '../components/bits'
+import { Segmented, cx, questionSubtitle, stagger, trackOf } from '../components/bits'
 import { Logo } from '../components/Shell'
+import { Num } from '../components/Num'
 
 const STEPS = ['Welcome', 'Name', 'Level', 'Tracks', 'Pace', 'Ready'] as const
 
@@ -64,8 +65,16 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
     else go(step + 1)
   }
 
+  const stepRef = useRef<HTMLDivElement>(null)
+  const firstRender = useRef(true)
   useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false
+      return
+    }
+    // Move focus to the new step so keyboard and screen-reader users land on it.
     if (step === 1) nameRef.current?.focus()
+    else stepRef.current?.querySelector<HTMLElement>('h1, h2')?.focus({ preventScroll: true })
   }, [step])
 
   useEffect(() => {
@@ -87,13 +96,13 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
         <div className="enter mb-5 flex items-center justify-between px-2">
           <Logo />
           <span className="text-sm text-zinc-500 tabular-nums">
-            {step > 0 ? `Step ${step} of ${STEPS.length - 1}` : 'Takes about a minute'}
+            {step > 0 ? `Step ${step} of ${STEPS.length - 1} · ${STEPS[step]}` : 'Takes about a minute'}
           </span>
         </div>
 
         <div className="enter panel flex min-h-[560px] flex-col overflow-hidden p-6 sm:p-10" style={stagger(1)}>
           {/* progress */}
-          <div className="flex gap-1.5" aria-hidden>
+          <div className="flex gap-1.5" role="progressbar" aria-label="Setup progress" aria-valuemin={0} aria-valuemax={STEPS.length - 1} aria-valuenow={step} aria-valuetext={`Step ${step} of ${STEPS.length - 1}: ${STEPS[step]}`}>
             {STEPS.slice(1).map((s, i) => (
               <span key={s} className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-100">
                 <span className={cx('block h-full origin-left rounded-full bg-ink transition-transform duration-500 ease-snappy', i < step ? 'scale-x-100' : 'scale-x-0')} />
@@ -101,13 +110,13 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
             ))}
           </div>
 
-          <div key={step} className={cx('flex-1 pt-8', dir === 'forward' ? 'step-forward' : 'step-back')}>
+          <div key={step} ref={stepRef} className={cx('flex-1 pt-8', dir === 'forward' ? 'step-forward' : 'step-back')}>
             {step === 0 && (
               <div>
                 <span className="inline-flex items-center gap-1.5 rounded-lg bg-lime px-2.5 py-1 text-xs font-semibold">
                   <Sparkles className="size-3" /> Daily interview reps
                 </span>
-                <h1 className="mt-4 text-[34px] font-semibold leading-tight tracking-tight sm:text-[42px]">
+                <h1 tabIndex={-1} className="mt-4 text-[34px] outline-none font-semibold leading-tight tracking-tight sm:text-[42px]">
                   Practise a little every day.
                   <br />
                   <span className="text-zinc-400">Remember it on interview day.</span>
@@ -135,8 +144,8 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
 
             {step === 1 && (
               <div>
-                <h2 className="text-[30px] font-semibold tracking-tight">What should we call you?</h2>
-                <p className="mt-2 text-[15px] text-zinc-600">Used for your greeting. You can skip this.</p>
+                <h2 tabIndex={-1} className="text-[30px] font-semibold tracking-tight text-balance outline-none">What should we call you?</h2>
+                <p className="mt-2 text-[15px] text-zinc-600">Used for your greeting. Optional: leave it blank and continue.</p>
                 <input ref={nameRef} className="input mt-8 h-14 w-full rounded-2xl px-4 text-lg sm:w-96" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your first name" aria-label="Your first name" />
                 {name.trim() && <p className="enter mt-4 text-zinc-500">Good to meet you, {name.trim().split(' ')[0]} 👋</p>}
               </div>
@@ -144,7 +153,7 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
 
             {step === 2 && (
               <div>
-                <h2 className="text-[30px] font-semibold tracking-tight">Which level are you aiming for?</h2>
+                <h2 tabIndex={-1} className="text-[30px] font-semibold tracking-tight text-balance outline-none">Which level are you aiming for?</h2>
                 <p className="mt-2 text-[15px] text-zinc-600">Each level includes everything below it. You can change this later.</p>
                 <div className="mt-7 space-y-3">
                   {LEVELS.map((l, i) => {
@@ -169,7 +178,7 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
               <div>
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
-                    <h2 className="text-[30px] font-semibold tracking-tight">What do you want to practise?</h2>
+                    <h2 tabIndex={-1} className="text-[30px] font-semibold tracking-tight text-balance outline-none">What do you want to practise?</h2>
                     <p className="mt-2 text-[15px] text-zinc-600">Pick at least one track.</p>
                   </div>
                   <button className="btn btn-sm" onClick={() => setTracks(tracks.length === TRACKS.length ? [] : TRACKS.map((t) => t.id))}>
@@ -198,7 +207,7 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
 
             {step === 4 && (
               <div>
-                <h2 className="text-[30px] font-semibold tracking-tight">Set your daily pace</h2>
+                <h2 tabIndex={-1} className="text-[30px] font-semibold tracking-tight text-balance outline-none">Set your daily pace</h2>
                 <p className="mt-2 text-[15px] text-zinc-600">New questions per day, rotated across your tracks. Reviews of earlier questions come on top.</p>
                 <div className="mt-7 flex flex-wrap items-center gap-5 rounded-2xl bg-[#f5f6fb] p-5">
                   <div className="flex items-center gap-2">
@@ -206,16 +215,18 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
                       <Minus className="size-4" />
                     </button>
                     <span className="w-16 text-center text-[40px] font-semibold leading-none">
-                      <AnimatedNumber value={newPerDay} />
+                      <Num value={newPerDay} />
                     </span>
                     <button className="btn size-12 rounded-2xl p-0" onClick={() => setNewPerDay((n) => Math.min(10, n + 1))} aria-label="More" disabled={newPerDay >= 10}>
                       <Plus className="size-4" />
                     </button>
                   </div>
                   <div>
-                    <p className="font-semibold">new questions a day</p>
+                    <p className="font-semibold">
+                      new questions a day {newPerDay === 3 && <span className="ml-1 rounded-md bg-lime px-1.5 py-0.5 text-xs font-semibold">Recommended</span>}
+                    </p>
                     <p className="text-sm text-zinc-500">
-                      about <AnimatedNumber value={minutesPerDay} /> min a day, plus reviews
+                      about <Num value={minutesPerDay} /> min a day, plus reviews
                     </p>
                   </div>
                 </div>
@@ -249,7 +260,7 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
                 <span className="inline-flex items-center gap-1.5 rounded-lg bg-lime px-2.5 py-1 text-xs font-semibold">
                   <Check className="size-3" /> All set
                 </span>
-                <h2 className="mt-4 text-[30px] font-semibold tracking-tight">{name.trim() ? `You're ready, ${name.trim().split(' ')[0]}.` : "You're ready."}</h2>
+                <h2 tabIndex={-1} className="mt-4 text-[30px] font-semibold tracking-tight outline-none">{name.trim() ? `You're ready, ${name.trim().split(' ')[0]}.` : "You're ready."}</h2>
                 <div className="mt-6 grid grid-cols-3 gap-3">
                   {[
                     [pool, 'questions in your pool'],
@@ -262,6 +273,7 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
                     </div>
                   ))}
                 </div>
+                <p className="mt-3 text-[15px] text-zinc-600">Open a question, solve it on its site, then come back and rate how hard it was. Grind schedules the next review for you.</p>
                 <p className="mt-6 text-sm font-semibold">Your first questions</p>
                 <ul className="mt-2 space-y-2">
                   {firstPicks.map((q, i) => (
@@ -278,28 +290,25 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
             )}
           </div>
 
-          <div className="mt-8 flex items-center justify-between gap-3">
+          <div className="mt-8 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             {step > 0 ? (
-              <button className="btn h-12 px-5" onClick={() => go(step - 1)}>
+              <button className="btn h-12 w-full px-5 sm:w-auto" onClick={() => go(step - 1)}>
                 <ArrowLeft className="size-4" /> Back
               </button>
             ) : (
-              <span />
+              <button className="btn h-12 w-full border-transparent px-2 text-zinc-600 hover:bg-transparent hover:text-ink sm:w-auto sm:px-4" onClick={() => go(STEPS.length - 1)}>
+                Use recommended setup
+              </button>
             )}
-            <div className="flex items-center gap-3">
-              {step === 1 && !name.trim() && (
-                <button className="btn h-12 border-transparent px-4 text-zinc-500" onClick={() => go(2)}>
-                  Skip
-                </button>
-              )}
-              <button className={cx('btn h-12 px-6 text-[15px]', last ? 'btn-lime' : 'btn-primary')} onClick={next} disabled={!canContinue || leaving}>
-                {step === 0 ? "Let's set you up" : last ? 'Start grinding' : 'Continue'}
+            <div className="flex w-full items-center gap-3 sm:w-auto">
+              <button className={cx('btn h-12 w-full px-6 text-[15px] sm:w-auto', last ? 'btn-lime' : 'btn-primary')} onClick={next} disabled={!canContinue || leaving}>
+                {step === 0 ? 'Set up my plan' : last ? 'Start grinding' : 'Continue'}
                 <ArrowRight className="size-4" />
               </button>
             </div>
           </div>
         </div>
-        <p className="mt-4 text-center text-xs text-zinc-500">
+        <p className="mt-4 hidden text-center text-xs text-zinc-500 sm:block">
           Press <kbd className="rounded bg-white px-1.5 py-0.5">Enter</kbd> to continue
         </p>
       </div>

@@ -11,7 +11,8 @@ import { addDays, dayKey, daysBetween, endOfToday, startOfDay } from '../lib/dat
 import { downloadBackup } from '../lib/backup'
 import { MASTERED_DAYS, currentIntervalDays } from '../srs/scheduler'
 import { ReviewPanel } from '../components/ReviewPanel'
-import { AnimatedNumber, Dots, Empty, Pill, Segmented, cx, questionSubtitle, stagger, trackLabel, trackOf, type Tone } from '../components/bits'
+import { Duration, Num } from '../components/Num'
+import { Dots, Empty, Pill, Segmented, cx, questionSubtitle, stagger, trackLabel, trackOf, type Tone } from '../components/bits'
 
 type Tab = 'today' | 'week' | 'next'
 
@@ -32,12 +33,12 @@ interface Row {
   status: { label: string; tone: Tone }
 }
 
-function StatCard({ title, value, unit, dots, pill }: { title: string; value: string | number; unit?: string; dots: ReactNode; pill: ReactNode }) {
+function StatCard({ title, value, unit, dots, pill }: { title: string; value: number; unit?: string; dots: ReactNode; pill: ReactNode }) {
   return (
     <div className="dashed flex min-h-[188px] flex-col p-5">
-      <p className="text-[15px] text-zinc-700">{title}</p>
+      <p className="truncate text-[15px] text-zinc-700">{title}</p>
       <p className="mt-auto flex items-baseline gap-2 pt-6">
-        <AnimatedNumber value={value} className="text-[38px] font-semibold leading-none tracking-tight" />
+        <Num value={value} rollUp className="text-[38px] font-semibold leading-none tracking-tight" />
         {unit && <span className="text-sm text-zinc-500">{unit}</span>}
       </p>
       <div className="mt-4">{dots}</div>
@@ -169,12 +170,12 @@ export function Today({ data }: { data: AppData }) {
           <div className="mt-7 grid gap-3 @sm:grid-cols-2 @xl:grid-cols-4">
             <div className="group relative min-h-[188px] rounded-2xl bg-zinc-100">
               <div className="dashed absolute inset-0 flex -rotate-2 flex-col border-ink bg-lime p-5 transition-transform duration-500 ease-snappy group-hover:-translate-y-1 group-hover:rotate-0">
-                <p className="text-[15px] font-medium">Time logged</p>
+                <p className="truncate text-[15px] font-medium">Time logged</p>
                 <p className="mt-auto pt-4 text-[38px] font-semibold leading-none tracking-tight">
-                  <AnimatedNumber value={fmtMinutes(minutesThisWeek)} />
+                  <Duration minutes={minutesThisWeek} rollUp />
                 </p>
                 <div className="mt-4">
-                  <Dots filled={activeDaysThisWeek} total={7} color="bg-ink" empty="bg-ink/15" size="size-3" />
+                  <Dots filled={activeDaysThisWeek} total={7} color="bg-ink" empty="bg-ink/15" size="size-2.5" />
                 </div>
                 <span className="mt-4 inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-lg bg-ink px-2.5 py-1 text-xs font-semibold text-white">
                   <ArrowUp className="size-3" />
@@ -186,7 +187,7 @@ export function Today({ data }: { data: AppData }) {
               title="Due today"
               value={remaining}
               unit={`${doneToday} done`}
-              dots={<Dots filled={doneToday} total={Math.min(12, doneToday + remaining) || 1} color="bg-brand" empty="bg-brand-soft" />}
+              dots={<Dots filled={Math.min(doneToday, 8)} total={Math.min(8, doneToday + remaining) || 1} color="bg-brand" empty="bg-brand-soft" size="size-2" />}
               pill={
                 remaining === 0 ? (
                   <Pill tone="green">
@@ -198,10 +199,10 @@ export function Today({ data }: { data: AppData }) {
               }
             />
             <StatCard
-              title="Questions started"
+              title="Started"
               value={cards.length}
               unit={`of ${pool}`}
-              dots={<Dots filled={Math.round((cards.length / Math.max(1, pool)) * 10)} total={10} color="bg-brand/40" empty="bg-zinc-200" />}
+              dots={<Dots filled={Math.round((cards.length / Math.max(1, pool)) * 8)} total={8} color="bg-brand/40" empty="bg-zinc-200" size="size-2" />}
               pill={
                 <Pill tone="violet">
                   <Plus className="size-3" /> {startedThisWeek} this week
@@ -212,7 +213,7 @@ export function Today({ data }: { data: AppData }) {
               title="Mastered"
               value={mastered}
               unit="21d+ gap"
-              dots={<Dots filled={Math.min(10, Math.round((mastered / Math.max(1, cards.length)) * 10))} total={10} />}
+              dots={<Dots filled={Math.min(8, Math.round((mastered / Math.max(1, cards.length)) * 8))} total={8} size="size-2" />}
               pill={
                 <Pill tone="green">
                   <ArrowUp className="size-3" /> {s}-day streak
@@ -260,7 +261,7 @@ export function Today({ data }: { data: AppData }) {
                 <button onClick={() => setOpenId(r.question.id)} className="press group row flex w-full items-center gap-4 px-4 py-3.5 text-left hover:bg-[#eef0f8] sm:px-5">
                   <span className="w-12 shrink-0 text-[17px] font-semibold">{r.lead}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{r.question.title}</span>
+                    <span className="line-clamp-2 font-medium text-pretty sm:line-clamp-1">{r.question.title}</span>
                     <span className="block truncate text-sm text-zinc-500">{questionSubtitle(r.question)}</span>
                   </span>
                   <span className="hidden w-36 truncate text-[15px] text-zinc-700 md:block">{trackLabel(r.question.track)}</span>
@@ -295,7 +296,7 @@ export function Today({ data }: { data: AppData }) {
                   <span className={i === 0 ? 'text-white/60' : 'text-zinc-500'}>{format(g.d, 'd')}</span>
                 </div>
                 <p className={cx('mt-auto text-3xl font-semibold', i === 0 && 'text-lime')}>
-                  <AnimatedNumber value={g.count} />
+                  <Num value={g.count} />
                 </p>
                 <p className={cx('text-sm', i === 0 ? 'text-white/60' : 'text-zinc-500')}>{g.count === 1 ? 'question' : 'questions'}</p>
                 <div className="mt-2">

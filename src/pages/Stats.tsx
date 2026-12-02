@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Duration, Num } from '../components/Num'
 import { format } from 'date-fns'
 import type { AppData } from '../hooks/useAppData'
 import { LISTS } from '../data'
@@ -9,12 +10,12 @@ import { PageHeader, stagger, trackLabel } from '../components/bits'
 // Single-hue sequential ramp (brand violet), light → dark. Level 0 = no activity.
 const HEAT = ['bg-zinc-100', 'bg-[#d9d1fc]', 'bg-[#a693f5]', 'bg-brand', 'bg-[#1d0870]']
 
-function Tile({ label, value, sub, lime }: { label: string; value: string | number; sub?: string; lime?: boolean }) {
+function Tile({ label, value, sub, lime }: { label: string; value: ReactNode; sub?: string; lime?: boolean }) {
   return (
     <div className={lime ? 'rounded-2xl border border-dashed border-ink bg-lime p-5' : 'dashed p-5'}>
-      <div className="text-[15px] text-zinc-700">{label}</div>
+      <div className="truncate text-[15px] text-zinc-700">{label}</div>
       <div className="mt-6 text-[40px] font-semibold leading-none tracking-tight tabular-nums">{value}</div>
-      {sub && <div className="mt-2 text-sm text-zinc-500">{sub}</div>}
+      {sub && <div className="mt-2 truncate text-sm text-zinc-500">{sub}</div>}
     </div>
   )
 }
@@ -72,10 +73,10 @@ export function Stats({ data }: { data: AppData }) {
       <PageHeader title="Stats" sub="How your practice is going" />
 
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile lime label="Current streak" value={`${streak(byDay)}d`} sub={`best ${longestStreak(byDay)}d`} />
-        <Tile label="Reviews" value={reviews.length} sub={`${byDay.get(dayKey(today)) ?? 0} today`} />
-        <Tile label="Questions started" value={cards.length} />
-        <Tile label="Time logged" value={totalMinutes >= 120 ? `${Math.round(totalMinutes / 60)}h` : `${totalMinutes}m`} sub="from the review timer" />
+        <Tile lime label="Current streak" value={<Num value={streak(byDay)} suffix="d" rollUp />} sub={`best ${longestStreak(byDay)}d`} />
+        <Tile label="Reviews" value={<Num value={reviews.length} rollUp />} sub={`${byDay.get(dayKey(today)) ?? 0} today`} />
+        <Tile label="Started" value={<Num value={cards.length} rollUp />} />
+        <Tile label="Time logged" value={<Duration minutes={totalMinutes} rollUp />} sub="via the timer" />
       </div>
       </section>
 

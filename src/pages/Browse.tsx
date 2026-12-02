@@ -60,9 +60,9 @@ export function Browse({ data }: { data: AppData }) {
 
       {adding && <AddCustom onDone={() => setAdding(false)} />}
 
-      <div className="flex flex-wrap gap-2">
-        <input className="input min-w-48 flex-1" placeholder="Search title or tag…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search" />
-        <select className="input" value={track} onChange={(e) => setTrack(e.target.value as Track | 'all')} aria-label="Track">
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_repeat(4,auto)]">
+        <input className="input w-full sm:col-span-2 xl:col-span-1" placeholder="Search title or tag…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search" />
+        <select className="input w-full" value={track} onChange={(e) => setTrack(e.target.value as Track | 'all')} aria-label="Track">
           <option value="all">All tracks</option>
           {TRACKS.map((t) => (
             <option key={t.id} value={t.id}>
@@ -70,7 +70,7 @@ export function Browse({ data }: { data: AppData }) {
             </option>
           ))}
         </select>
-        <select className="input" value={level} onChange={(e) => setLevel(e.target.value as Level | 'mine' | 'all')} aria-label="Level">
+        <select className="input w-full" value={level} onChange={(e) => setLevel(e.target.value as Level | 'mine' | 'all')} aria-label="Level">
           <option value="mine">Up to my level ({settings.level})</option>
           <option value="all">All levels</option>
           {LEVELS.map((l) => (
@@ -79,7 +79,7 @@ export function Browse({ data }: { data: AppData }) {
             </option>
           ))}
         </select>
-        <select className="input" value={list} onChange={(e) => setList(e.target.value)} aria-label="List">
+        <select className="input w-full" value={list} onChange={(e) => setList(e.target.value)} aria-label="List">
           <option value="all">All lists</option>
           {Object.entries(LISTS).map(([k, v]) => (
             <option key={k} value={k}>
@@ -87,7 +87,7 @@ export function Browse({ data }: { data: AppData }) {
             </option>
           ))}
         </select>
-        <select className="input" value={status} onChange={(e) => setStatus(e.target.value as Status | 'all' | 'hidden')} aria-label="Status">
+        <select className="input w-full" value={status} onChange={(e) => setStatus(e.target.value as Status | 'all' | 'hidden')} aria-label="Status">
           <option value="all">Any status</option>
           <option value="new">New</option>
           <option value="learning">Learning</option>
@@ -111,7 +111,7 @@ export function Browse({ data }: { data: AppData }) {
                 card={card}
                 onOpen={() => setOpenId(q.id)}
                 right={
-                  <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center">
+                  <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-2 pl-13 sm:w-auto sm:justify-end sm:pl-0">
                     <div className="flex items-center gap-1">
                       <StatusPill card={card} />
                       {card && <Pill>{daysBetween(today, card.due) <= 0 ? 'Due now' : `Due in ${formatInterval(daysBetween(today, card.due))}`}</Pill>}

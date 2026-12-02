@@ -146,6 +146,9 @@ Code map: `src/types.ts` · `src/data/` (seeds) · `src/db/db.ts` · `src/srs/sc
 - [x] Deploy: Cloudflare Workers static assets (`grind-reps`, config in `wrangler.jsonc`). Redeploy with `npm run deploy`
 - [x] Earlier Netlify deploy deleted (2026-12-02)
 - [x] Motion pass (Emil Kowalski-style): press feedback on every control, staggered blur-in entrances, page transitions, sliding tab indicator, animated numbers, bottom-sheet review panel on mobile with faster exits, rating toasts, reduced-motion support
+- [x] NumberFlow (`@number-flow/react`) for rolling number transitions on dashboard, stats and onboarding
+- [x] Onboarding UX pass: "Use recommended setup" shortcut, single Continue on the name step, labelled + accessible progress, focus moves to each new step, "what happens next" on the last step, recommended pace marked, stacked full-width buttons on phones
+- [x] Layout audit at 375 / 768 / 1024 / 1280 / 1440 / 1920 px: no horizontal overflow or wrapped buttons; question titles wrap instead of truncating; filters on an even grid; stat cards and rating buttons aligned
 - [x] Six-step onboarding (welcome → name → level → tracks → pace → ready) with directional slide transitions, Enter to continue, and a preview of your first questions
 - [x] Redesign: dashboard layout (sidebar, top bar, stat cards, queue, week at a glance, focus suggestion, track progress); lime / violet / black palette, Geist font, light theme
 - [ ] Try it for a week, then tune the defaults (new/day, retention, max interval)

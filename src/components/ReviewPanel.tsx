@@ -200,13 +200,13 @@ export function ReviewPanel({
             {([1, 2, 3, 4] as Grade[]).map((g) => {
               const disabled = (saving && picked !== g) || (usedSolution && g > 2)
               return (
-                <button key={g} disabled={disabled} onClick={() => rate(g)} className={cx('press rounded-2xl border p-3 text-left disabled:opacity-35', RATING_STYLE[g], picked === g && 'scale-[0.97] ring-4 ring-brand/20')}>
+                <button key={g} disabled={disabled} onClick={() => rate(g)} className={cx('press flex flex-col rounded-2xl border p-3 text-left disabled:opacity-35', RATING_STYLE[g], picked === g && 'scale-[0.97] ring-4 ring-brand/20')}>
                   <div className="flex items-baseline justify-between">
                     <span className="text-[15px] font-semibold">{RATING_LABELS[g]}</span>
                     <kbd className="text-[11px] opacity-60">{g}</kbd>
                   </div>
                   <div className="mt-0.5 text-xs opacity-70">{RATING_HELP[g]}</div>
-                  <div className="mt-2 text-sm font-semibold tabular-nums">{preview ? `next in ${formatInterval(preview[g])}` : '…'}</div>
+                  <div className="mt-auto pt-2 text-sm font-semibold tabular-nums">{preview ? `next in ${formatInterval(preview[g])}` : '…'}</div>
                 </button>
               )
             })}

@@ -55,7 +55,7 @@ export function StatusPill({ card }: { card?: CardRecord }) {
 /** Row of small dots, e.g. 5 of 8 filled. */
 export function Dots({ filled, total, color = 'bg-ink', empty = 'bg-zinc-200', size = 'size-2.5' }: { filled: number; total: number; color?: string; empty?: string; size?: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-1" aria-hidden>
+    <div className="flex items-center gap-1" aria-hidden>
       {Array.from({ length: total }, (_, i) => (
         <span key={i} className={cx('dot-in rounded-full', size, i < filled ? color : empty)} style={{ '--i': i } as CSSProperties} />
       ))}

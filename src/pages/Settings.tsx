@@ -50,7 +50,7 @@ export function SettingsPage({ data }: { data: AppData }) {
       <section className="panel p-6 sm:p-7">
         <PageHeader title="Settings" sub="Everything is saved in this browser as you change it." />
         <label className="mt-6 block">
-          <span className="label">Your name (used in the greeting)</span>
+          <span className="label block">Your name (used in the greeting)</span>
           <input className="input mt-1.5 w-full sm:w-80" defaultValue={settings.name} onBlur={(e) => saveSettings({ name: e.target.value.trim() })} placeholder="Your first name" />
         </label>
       </section>
