@@ -1,95 +1,402 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router'
+import { useMemo, useState, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { format, startOfWeek } from 'date-fns'
+import { ArrowUp, ArrowUpRight, Check, ChevronRight, Clock, Plus, Sparkles } from 'lucide-react'
 import type { AppData } from '../hooks/useAppData'
-import { buildToday } from '../lib/queue'
-import { streak, reviewsByDay } from '../lib/stats'
-import { daysBetween, startOfDay } from '../lib/dates'
-import { QuestionRow } from '../components/QuestionRow'
+import type { CardRecord, Question } from '../types'
+import { LEVEL_RANK, TRACKS } from '../types'
+import { buildToday, eligibleNew } from '../lib/queue'
+import { reviewsByDay, streak } from '../lib/stats'
+import { addDays, dayKey, daysBetween, endOfToday, startOfDay } from '../lib/dates'
+import { downloadBackup } from '../lib/backup'
+import { MASTERED_DAYS, currentIntervalDays } from '../srs/scheduler'
 import { ReviewPanel } from '../components/ReviewPanel'
-import { Empty, Pill } from '../components/bits'
+import { Dots, Empty, Pill, cx, questionSubtitle, trackLabel, trackOf, type Tone } from '../components/bits'
+
+type Tab = 'today' | 'week' | 'next'
+
+function fmtMinutes(min: number) {
+  if (min < 60) return `${min}m`
+  return `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m`
+}
+
+function greeting(d: Date) {
+  const h = d.getHours()
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
+}
+
+interface Row {
+  question: Question
+  card?: CardRecord
+  lead: string
+  status: { label: string; tone: Tone }
+}
+
+function StatCard({ title, value, unit, dots, pill }: { title: string; value: string | number; unit?: string; dots: ReactNode; pill: ReactNode }) {
+  return (
+    <div className="dashed flex min-h-[188px] flex-col p-5">
+      <p className="text-[15px] text-zinc-700">{title}</p>
+      <p className="mt-auto flex items-baseline gap-2 pt-6">
+        <span className="text-[38px] font-semibold leading-none tracking-tight">{value}</span>
+        {unit && <span className="text-sm text-zinc-500">{unit}</span>}
+      </p>
+      <div className="mt-4">{dots}</div>
+      <div className="mt-4">{pill}</div>
+    </div>
+  )
+}
 
 export function Today({ data }: { data: AppData }) {
   const { questions, cards, settings, reviews, cardById, questionById } = data
+  const navigate = useNavigate()
   const [openId, setOpenId] = useState<string | null>(null)
+  const [tab, setTab] = useState<Tab>('today')
+  const now = new Date()
+  const today = startOfDay(now)
+
   const queue = useMemo(() => buildToday(questions, cards, settings), [questions, cards, settings])
-  const s = useMemo(() => streak(reviewsByDay(reviews)), [reviews])
+  const byDay = useMemo(() => reviewsByDay(reviews), [reviews])
+
+  // ---- stats ----
+  const weekStart = startOfWeek(now, { weekStartsOn: 1 })
+  const lastWeekStart = addDays(weekStart, -7)
+  const sumMin = (from: Date, to: Date) => Math.round(reviews.filter((r) => r.reviewedAt >= from && r.reviewedAt < to).reduce((s, r) => s + (r.durationSec ?? 0), 0) / 60)
+  const minutesThisWeek = sumMin(weekStart, addDays(weekStart, 7))
+  const minutesLastWeek = sumMin(lastWeekStart, weekStart)
+  const change = minutesLastWeek ? Math.round(((minutesThisWeek - minutesLastWeek) / minutesLastWeek) * 100) : null
+  const activeDaysThisWeek = Array.from({ length: 7 }, (_, i) => byDay.has(dayKey(addDays(weekStart, i)))).filter(Boolean).length
+  const remaining = queue.due.length + queue.fresh.length
+  const doneToday = queue.reviewedToday
+  const startedThisWeek = cards.filter((c) => c.introducedAt >= weekStart).length
+  const pool = questions.filter((q) => LEVEL_RANK[q.level] <= LEVEL_RANK[settings.level] && settings.tracks.includes(q.track)).length
+  const mastered = cards.filter((c) => currentIntervalDays(c) >= MASTERED_DAYS).length
+  const s = streak(byDay)
+
+  // ---- queue rows ----
+  const rows: Row[] = useMemo(() => {
+    if (tab === 'today') {
+      return [
+        ...queue.due.map(({ question, card }) => {
+          const overdue = daysBetween(card.due, today)
+          return { question, card, lead: trackOf(question.track).code, status: overdue > 0 ? { label: `${overdue}d overdue`, tone: 'amber' as Tone } : { label: 'Review', tone: 'green' as Tone } }
+        }),
+        ...queue.fresh.map((question) => ({ question, lead: trackOf(question.track).code, status: { label: 'New', tone: 'violet' as Tone } })),
+      ]
+    }
+    if (tab === 'week') {
+      const end = addDays(today, 7)
+      const tomorrow = endOfToday(now)
+      return cards
+        .filter((c) => c.due >= tomorrow && c.due < end && !settings.hiddenIds.includes(c.questionId))
+        .sort((a, b) => a.due.getTime() - b.due.getTime())
+        .map((card) => ({ question: questionById.get(card.questionId)!, card, lead: format(card.due, 'EEE'), status: { label: 'Scheduled', tone: 'neutral' as Tone } }))
+        .filter((r) => r.question)
+    }
+    const todays = new Set(queue.fresh.map((q) => q.id))
+    return eligibleNew(questions, cardById, settings)
+      .filter((q) => !todays.has(q.id))
+      .slice(0, 8)
+      .map((question) => ({ question, lead: trackOf(question.track).code, status: { label: 'Up next', tone: 'violet' as Tone } }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, queue, cards, questions, cardById, settings])
+
+  // ---- week at a glance ----
+  const glance = Array.from({ length: 5 }, (_, i) => {
+    const d = addDays(today, i)
+    if (i === 0) return { d, count: remaining + doneToday, done: doneToday }
+    const count = cards.filter((c) => dayKey(c.due) === dayKey(d) && !settings.hiddenIds.includes(c.questionId)).length
+    return { d, count, done: 0 }
+  })
+
+  // ---- focus suggestion: patterns you struggled with in the last 30 days ----
+  const weakSpots = useMemo(() => {
+    const since = addDays(now, -30)
+    const m = new Map<string, { track: string; tag: string; total: number; hard: number }>()
+    for (const r of reviews) {
+      if (r.reviewedAt < since) continue
+      const q = questionById.get(r.questionId)
+      if (!q) continue
+      const tag = q.tags[0] ?? 'general'
+      const k = `${q.track}|${tag}`
+      const e = m.get(k) ?? { track: q.track, tag, total: 0, hard: 0 }
+      e.total++
+      if (r.rating <= 2) e.hard++
+      m.set(k, e)
+    }
+    return [...m.values()].filter((e) => e.hard > 0).sort((a, b) => b.hard / b.total - a.hard / a.total || b.hard - a.hard).slice(0, 2)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reviews, questionById])
+
+  const firstUp = queue.due[0]?.question ?? queue.fresh[0]
+
+  // ---- track progress ----
+  const trackRows = TRACKS.filter((t) => settings.tracks.includes(t.id)).map((t) => {
+    const qs = questions.filter((q) => q.track === t.id && LEVEL_RANK[q.level] <= LEVEL_RANK[settings.level])
+    const started = qs.filter((q) => cardById.has(q.id)).length
+    const due = queue.due.filter((x) => x.question.track === t.id).length
+    return { ...t, total: qs.length, started, due }
+  })
+  const lastBackupDays = settings.lastBackupAt ? daysBetween(new Date(settings.lastBackupAt), now) : null
+
   const open = openId ? questionById.get(openId) : undefined
-  const done = queue.due.length === 0 && queue.fresh.length === 0
-  const today = startOfDay(new Date())
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Today</h1>
-          <p className="text-sm text-zinc-500">
-            {queue.due.length} due · {queue.fresh.length} new · {queue.reviewedToday} done today
-          </p>
-        </div>
-        <div className="text-right">
-          <div className="text-2xl font-bold tabular-nums">🔥 {s}</div>
-          <div className="text-xs text-zinc-500">day streak</div>
-        </div>
+    <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
+      {/* ---------------- main column ---------------- */}
+      <div className="min-w-0 flex-1 space-y-6">
+        <section className="@container panel p-6 sm:p-7">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="max-w-md">
+              <h1 className="text-[30px] font-semibold tracking-tight sm:text-[34px]">
+                {greeting(now)}
+                {settings.name.trim() ? `, ${settings.name.trim().split(' ')[0]}` : ''}
+              </h1>
+              <p className="mt-1 text-zinc-600">
+                {minutesThisWeek > 0 ? `You've logged ${fmtMinutes(minutesThisWeek)} this week. ` : ''}
+                {remaining > 0 ? `${queue.due.length} ${queue.due.length === 1 ? 'review' : 'reviews'} and ${queue.fresh.length} new ${queue.fresh.length === 1 ? 'question are' : 'questions are'} ready for today.` : 'You are done for today. Nice work.'}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Link to="/browse" className="btn h-12 px-5 text-[15px]">
+                Browse questions
+              </Link>
+              <Link to="/browse?add=1" className="btn btn-primary h-12 px-5 text-[15px]">
+                <Plus className="size-4" /> Add question
+              </Link>
+            </div>
+          </div>
+
+          <div className="mt-7 grid gap-3 @sm:grid-cols-2 @xl:grid-cols-4">
+            <div className="relative min-h-[188px] rounded-2xl bg-zinc-100 sm:-rotate-0">
+              <div className="dashed absolute inset-0 flex -rotate-2 flex-col border-ink bg-lime p-5">
+                <p className="text-[15px] font-medium">Time logged</p>
+                <p className="mt-auto pt-4 text-[38px] font-semibold leading-none tracking-tight">{fmtMinutes(minutesThisWeek)}</p>
+                <div className="mt-4">
+                  <Dots filled={activeDaysThisWeek} total={7} color="bg-ink" empty="bg-ink/15" size="size-3" />
+                </div>
+                <span className="mt-4 inline-flex w-fit items-center gap-1.5 rounded-lg bg-ink px-2.5 py-1 text-xs font-semibold text-white">
+                  <ArrowUp className="size-3" />
+                  {change == null ? `${activeDaysThisWeek} active ${activeDaysThisWeek === 1 ? 'day' : 'days'}` : `${change >= 0 ? '+' : ''}${change}% vs last week`}
+                </span>
+              </div>
+            </div>
+            <StatCard
+              title="Due today"
+              value={remaining}
+              unit={`${doneToday} done`}
+              dots={<Dots filled={doneToday} total={Math.min(12, doneToday + remaining) || 1} color="bg-brand" empty="bg-brand-soft" />}
+              pill={
+                remaining === 0 ? (
+                  <Pill tone="green">
+                    <Check className="size-3" /> All done today
+                  </Pill>
+                ) : (
+                  <Pill tone="violet">{remaining} left to go</Pill>
+                )
+              }
+            />
+            <StatCard
+              title="Questions started"
+              value={cards.length}
+              unit={`of ${pool}`}
+              dots={<Dots filled={Math.round((cards.length / Math.max(1, pool)) * 10)} total={10} color="bg-brand/40" empty="bg-zinc-200" />}
+              pill={
+                <Pill tone="violet">
+                  <Plus className="size-3" /> {startedThisWeek} this week
+                </Pill>
+              }
+            />
+            <StatCard
+              title="Mastered"
+              value={mastered}
+              unit="21d+ gap"
+              dots={<Dots filled={Math.min(10, Math.round((mastered / Math.max(1, cards.length)) * 10))} total={10} />}
+              pill={
+                <Pill tone="green">
+                  <ArrowUp className="size-3" /> {s}-day streak
+                </Pill>
+              }
+            />
+          </div>
+        </section>
+
+        <section className="panel p-6 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-[22px] font-semibold tracking-tight">Your queue</h2>
+              <p className="text-sm text-zinc-500">{format(now, 'EEEE d MMMM')}</p>
+            </div>
+            <div className="flex rounded-2xl border border-zinc-300 p-1" role="tablist">
+              {(
+                [
+                  ['today', 'Today'],
+                  ['week', 'This week'],
+                  ['next', 'Up next'],
+                ] as [Tab, string][]
+              ).map(([id, label]) => (
+                <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={cx('rounded-xl px-4 py-2 text-[15px] font-medium transition', tab === id ? 'bg-ink text-white' : 'text-zinc-600 hover:text-ink')}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <ul className="mt-5 space-y-2.5">
+            {rows.length === 0 && (
+              <li>
+                <Empty title={tab === 'today' ? 'All done for today 🎉' : tab === 'week' ? 'Nothing scheduled this week' : 'No more new questions at your level'}>
+                  {tab === 'today' && (
+                    <>
+                      Come back tomorrow, or pick something from{' '}
+                      <Link className="underline" to="/browse">
+                        Questions
+                      </Link>
+                      .
+                    </>
+                  )}
+                </Empty>
+              </li>
+            )}
+            {rows.map((r) => (
+              <li key={r.question.id}>
+                <button onClick={() => setOpenId(r.question.id)} className="row flex w-full items-center gap-4 px-4 py-3.5 text-left transition hover:bg-[#eef0f8] sm:px-5">
+                  <span className="w-12 shrink-0 text-[17px] font-semibold">{r.lead}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{r.question.title}</span>
+                    <span className="block truncate text-sm text-zinc-500">{questionSubtitle(r.question)}</span>
+                  </span>
+                  <span className="hidden w-36 truncate text-[15px] text-zinc-700 md:block">{trackLabel(r.question.track)}</span>
+                  <span className="hidden w-16 text-[15px] text-zinc-500 sm:block">{trackOf(r.question.track).minutes} min</span>
+                  <span className="hidden w-24 sm:block">
+                    <Pill tone={r.status.tone}>{r.status.label}</Pill>
+                  </span>
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white">
+                    <ChevronRight className="size-4" />
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-7 flex items-center justify-between">
+            <h3 className="font-semibold">Week at a glance</h3>
+            <div className="flex items-center gap-4 text-sm text-zinc-500">
+              <span className="flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-ink" /> Done
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-brand-soft" /> Due
+              </span>
+            </div>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {glance.map((g, i) => (
+              <div key={i} className={cx('flex min-h-[140px] flex-col rounded-2xl p-4', i === 0 ? 'bg-ink text-white' : 'dashed')}>
+                <div className="flex justify-between text-sm">
+                  <span className="font-semibold">{format(g.d, 'EEE')}</span>
+                  <span className={i === 0 ? 'text-white/60' : 'text-zinc-500'}>{format(g.d, 'd')}</span>
+                </div>
+                <p className={cx('mt-auto text-3xl font-semibold', i === 0 && 'text-lime')}>{g.count}</p>
+                <p className={cx('text-sm', i === 0 ? 'text-white/60' : 'text-zinc-500')}>{g.count === 1 ? 'question' : 'questions'}</p>
+                <div className="mt-2">
+                  <Dots filled={Math.min(g.done, 8)} total={Math.min(Math.max(g.count, 1), 8)} color={i === 0 ? 'bg-lime' : 'bg-ink'} empty={i === 0 ? 'bg-white/25' : 'bg-brand-soft'} size="size-2" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
       </div>
 
-      {done && (
-        <Empty title="All done for today 🎉">
-          Come back tomorrow. Want more? Pick something from <Link className="underline" to="/browse">Browse</Link>.
-        </Empty>
-      )}
+      {/* ---------------- right column ---------------- */}
+      <div className="w-full shrink-0 space-y-6 xl:w-[364px]">
+        <section className="rounded-[28px] bg-brand p-6 text-white">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-lime px-2.5 py-1 text-xs font-semibold text-ink">
+              <Sparkles className="size-3" /> Focus suggestion
+            </span>
+            <span className="cursor-help text-sm text-white/80 underline underline-offset-2" title="Based on your Again / Hard ratings in the last 30 days, grouped by pattern. With no history yet, it shows your next picks.">
+              Why this?
+            </span>
+          </div>
+          <h2 className="mt-4 text-[26px] font-semibold leading-tight tracking-tight">
+            {weakSpots.length ? `${weakSpots.length} ${weakSpots.length === 1 ? 'pattern needs' : 'patterns need'} another pass` : 'Start with today’s picks'}
+          </h2>
+          <ul className="mt-5 space-y-3">
+            {weakSpots.length
+              ? weakSpots.map((w) => (
+                  <li key={w.track + w.tag}>
+                    <button onClick={() => navigate(`/browse?track=${w.track}&q=${encodeURIComponent(w.tag)}`)} className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-white/30 p-4 text-left hover:bg-white/5">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold">
+                          {trackOf(w.track).code} · {w.tag}
+                        </span>
+                        <span className="block text-sm text-white/70">
+                          {w.hard} of {w.total} reviews were Again or Hard
+                        </span>
+                      </span>
+                      <ArrowUpRight className="size-4 shrink-0" />
+                    </button>
+                  </li>
+                ))
+              : queue.fresh.slice(0, 2).map((q) => (
+                  <li key={q.id}>
+                    <button onClick={() => setOpenId(q.id)} className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-white/30 p-4 text-left hover:bg-white/5">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold">
+                          {trackOf(q.track).code} · {q.title}
+                        </span>
+                        <span className="block truncate text-sm text-white/70">{questionSubtitle(q)}</span>
+                      </span>
+                      <ArrowUpRight className="size-4 shrink-0" />
+                    </button>
+                  </li>
+                ))}
+          </ul>
+          <button className="btn btn-lime mt-5 h-12 w-full text-[15px]" disabled={!firstUp} onClick={() => firstUp && setOpenId(firstUp.id)}>
+            {firstUp ? 'Start next question' : 'Nothing left today'}
+          </button>
+        </section>
 
-      {queue.due.length > 0 && (
-        <section>
-          <h2 className="label mb-2">Reviews due ({queue.due.length})</h2>
-          <ul className="card divide-y divide-zinc-200 dark:divide-zinc-800">
-            {queue.due.map(({ question, card }) => {
-              const overdue = daysBetween(card.due, today)
+        <section className="panel p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[22px] font-semibold tracking-tight">Track progress</h2>
+            <Pill tone="amber">{queue.due.length} due</Pill>
+          </div>
+          <ul className="mt-5 space-y-3">
+            {trackRows.map((t) => {
+              const pct = t.total ? Math.round((t.started / t.total) * 100) : 0
+              const complete = t.total > 0 && t.started === t.total
               return (
-                <QuestionRow
-                  key={question.id}
-                  question={question}
-                  card={card}
-                  onOpen={() => setOpenId(question.id)}
-                  right={
-                    <div className="flex items-center gap-2">
-                      {overdue > 0 && <Pill className="bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300">{overdue}d overdue</Pill>}
-                      <button className="btn" onClick={() => setOpenId(question.id)}>
-                        Review
-                      </button>
+                <li key={t.id}>
+                  <Link to={`/browse?track=${t.id}`} className="dashed block p-4 hover:bg-zinc-50">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="font-semibold">{t.short}</p>
+                        <p className="text-sm text-zinc-500">{t.due ? `${t.due} due today` : `${t.total - t.started} not started`}</p>
+                      </div>
+                      <span className={cx('text-[15px] font-semibold', complete && 'text-emerald-600')}>
+                        {t.started} / {t.total}
+                      </span>
                     </div>
-                  }
-                />
+                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-zinc-100" role="img" aria-label={`${pct}% started`}>
+                      <div className={cx('h-full rounded-full', complete ? 'bg-emerald-600' : 'bg-ink')} style={{ width: `${Math.max(pct, t.started ? 3 : 0)}%` }} />
+                    </div>
+                  </Link>
+                </li>
               )
             })}
           </ul>
+          <button onClick={() => downloadBackup()} className="mt-5 flex w-full items-center gap-3 rounded-2xl bg-brand-soft p-4 text-left hover:bg-[#e2dcfc]">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-[#d4cbfb] text-brand">
+              <Clock className="size-4" />
+            </span>
+            <span>
+              <span className="block font-semibold">{lastBackupDays == null ? 'Not backed up yet' : `Last backup: ${lastBackupDays === 0 ? 'today' : `${lastBackupDays} ${lastBackupDays === 1 ? 'day' : 'days'} ago`}`}</span>
+              <span className="block text-sm text-zinc-600">Tap to download · reminder every {settings.backupIntervalDays} days</span>
+            </span>
+          </button>
         </section>
-      )}
-
-      {queue.fresh.length > 0 && (
-        <section>
-          <h2 className="label mb-2">
-            New today ({queue.newDoneToday}/{settings.newPerDay} started)
-          </h2>
-          <ul className="card divide-y divide-zinc-200 dark:divide-zinc-800">
-            {queue.fresh.map((q) => (
-              <QuestionRow
-                key={q.id}
-                question={q}
-                onOpen={() => setOpenId(q.id)}
-                right={
-                  <button className="btn btn-primary" onClick={() => setOpenId(q.id)}>
-                    Start
-                  </button>
-                }
-              />
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <p className="text-xs text-zinc-500">
-        Tip: open a question, solve it on the source site, come back and rate it. Keys: <kbd>O</kbd> open, <kbd>1</kbd>–<kbd>4</kbd> rate, <kbd>Esc</kbd> close.
-      </p>
+      </div>
 
       {open && <ReviewPanel question={open} card={cardById.get(open.id)} settings={settings} onClose={() => setOpenId(null)} />}
     </div>

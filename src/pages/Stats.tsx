@@ -4,17 +4,17 @@ import type { AppData } from '../hooks/useAppData'
 import { LISTS } from '../data'
 import { listProgress, longestStreak, reviewsByDay, streak, trackProgress, upcomingLoad, type Progress } from '../lib/stats'
 import { addDays, dayKey, startOfDay } from '../lib/dates'
-import { trackLabel } from '../components/bits'
+import { PageHeader, trackLabel } from '../components/bits'
 
-// Single-hue sequential ramp (emerald), light → dark. Level 0 = no activity.
-const HEAT = ['bg-zinc-200 dark:bg-zinc-800', 'bg-emerald-200 dark:bg-emerald-900', 'bg-emerald-400 dark:bg-emerald-700', 'bg-emerald-600 dark:bg-emerald-500', 'bg-emerald-800 dark:bg-emerald-300']
+// Single-hue sequential ramp (brand violet), light → dark. Level 0 = no activity.
+const HEAT = ['bg-zinc-100', 'bg-[#d9d1fc]', 'bg-[#a693f5]', 'bg-brand', 'bg-[#1d0870]']
 
-function Tile({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
+function Tile({ label, value, sub, lime }: { label: string; value: string | number; sub?: string; lime?: boolean }) {
   return (
-    <div className="card p-4">
-      <div className="label">{label}</div>
-      <div className="mt-1 text-3xl font-bold tabular-nums">{value}</div>
-      {sub && <div className="text-xs text-zinc-500">{sub}</div>}
+    <div className={lime ? 'rounded-2xl border border-dashed border-ink bg-lime p-5' : 'dashed p-5'}>
+      <div className="text-[15px] text-zinc-700">{label}</div>
+      <div className="mt-6 text-[40px] font-semibold leading-none tracking-tight tabular-nums">{value}</div>
+      {sub && <div className="mt-2 text-sm text-zinc-500">{sub}</div>}
     </div>
   )
 }
@@ -32,9 +32,9 @@ function ProgressBars({ rows, labelOf }: { rows: Progress[]; labelOf: (k: string
                 {r.started}/{r.total} started · {r.mastered} mastered
               </span>
             </div>
-            <div className="mt-1 flex h-2 gap-0.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800" role="img" aria-label={`${r.started} of ${r.total} started, ${r.mastered} mastered`}>
-              <div className="rounded-full bg-emerald-600 dark:bg-emerald-400" style={{ width: `${pct(r.mastered)}%` }} />
-              <div className="rounded-full bg-emerald-300 dark:bg-emerald-800" style={{ width: `${pct(r.started - r.mastered)}%` }} />
+            <div className="mt-2 flex h-2 gap-0.5 overflow-hidden rounded-full bg-zinc-100" role="img" aria-label={`${r.started} of ${r.total} started, ${r.mastered} mastered`}>
+              <div className="rounded-full bg-ink" style={{ width: `${pct(r.mastered)}%` }} />
+              <div className="rounded-full bg-brand/45" style={{ width: `${pct(r.started - r.mastered)}%` }} />
             </div>
           </li>
         )
@@ -68,18 +68,20 @@ export function Stats({ data }: { data: AppData }) {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold tracking-tight">Stats</h1>
+      <section className="panel p-6 sm:p-7">
+      <PageHeader title="Stats" sub="How your practice is going" />
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Tile label="Current streak" value={`${streak(byDay)}d`} sub={`best ${longestStreak(byDay)}d`} />
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Tile lime label="Current streak" value={`${streak(byDay)}d`} sub={`best ${longestStreak(byDay)}d`} />
         <Tile label="Reviews" value={reviews.length} sub={`${byDay.get(dayKey(today)) ?? 0} today`} />
         <Tile label="Questions started" value={cards.length} />
         <Tile label="Time logged" value={totalMinutes >= 120 ? `${Math.round(totalMinutes / 60)}h` : `${totalMinutes}m`} sub="from the review timer" />
       </div>
+      </section>
 
-      <section className="card p-4">
+      <section className="panel p-6 sm:p-7">
         <div className="flex items-baseline justify-between">
-          <h2 className="font-semibold">Activity (last 26 weeks)</h2>
+          <h2 className="text-[22px] font-semibold tracking-tight">Activity (last 26 weeks)</h2>
           <span className="text-xs text-zinc-500 tabular-nums">{hover ?? 'Hover a day'}</span>
         </div>
         <div ref={heatRef} className="mt-3 overflow-x-auto pb-1">
@@ -87,23 +89,23 @@ export function Stats({ data }: { data: AppData }) {
             {cells.map((d) => {
               const n = byDay.get(dayKey(d)) ?? 0
               const label = `${format(d, 'EEE d MMM')}: ${n} review${n === 1 ? '' : 's'}`
-              return <div key={d.toISOString()} title={label} aria-label={label} onMouseEnter={() => setHover(label)} className={`size-3 rounded-[3px] ${HEAT[levelOf(n)]}`} />
+              return <div key={d.toISOString()} title={label} aria-label={label} onMouseEnter={() => setHover(label)} className={`size-3 rounded-[4px] ${HEAT[levelOf(n)]}`} />
             })}
           </div>
         </div>
         <div className="mt-2 flex items-center gap-1 text-[11px] text-zinc-500">
-          Less {HEAT.map((c) => <span key={c} className={`size-3 rounded-[3px] ${c}`} />)} More
+          Less {HEAT.map((c) => <span key={c} className={`size-3 rounded-[4px] ${c}`} />)} More
         </div>
       </section>
 
-      <section className="card p-4">
-        <h2 className="font-semibold">Reviews due, next 14 days</h2>
+      <section className="panel p-6 sm:p-7">
+        <h2 className="text-[22px] font-semibold tracking-tight">Reviews due, next 14 days</h2>
         <p className="text-xs text-zinc-500">Overdue cards are counted on today.</p>
-        <div className="mt-4 flex h-36 items-end gap-1.5" role="img" aria-label="Bar chart of reviews due per day for the next 14 days">
+        <div className="mt-5 flex h-40 items-end gap-2" role="img" aria-label="Bar chart of reviews due per day for the next 14 days">
           {load.map((l, i) => (
             <div key={i} className="group relative flex h-full flex-1 flex-col items-center justify-end" title={`${format(l.date, 'EEE d MMM')}: ${l.count} due`}>
               <span className="mb-1 text-[10px] tabular-nums text-zinc-500 opacity-0 group-hover:opacity-100">{l.count}</span>
-              <div className="w-full rounded-t-[4px] bg-emerald-600 group-hover:bg-emerald-700 dark:bg-emerald-400" style={{ height: `${(l.count / maxLoad) * 85}%`, minHeight: l.count ? 2 : 0 }} />
+              <div className={`w-full rounded-t-[6px] ${i === 0 ? 'bg-brand' : 'bg-ink'} group-hover:opacity-80`} style={{ height: `${(l.count / maxLoad) * 85}%`, minHeight: l.count ? 2 : 0 }} />
               <span className="mt-1 text-[10px] text-zinc-500">{i === 0 ? 'Today' : format(l.date, 'EEEEE')}</span>
             </div>
           ))}
@@ -121,13 +123,13 @@ export function Stats({ data }: { data: AppData }) {
       </section>
 
       <div className="grid gap-6 md:grid-cols-2">
-        <section className="card p-4">
-          <h2 className="mb-1 font-semibold">By track</h2>
+        <section className="panel p-6 sm:p-7">
+          <h2 className="mb-1 text-[22px] font-semibold tracking-tight">By track</h2>
           <p className="mb-3 text-xs text-zinc-500">Pool up to your level ({settings.level}). Mastered = next review ≥ 21 days out.</p>
           <ProgressBars rows={tracks} labelOf={trackLabel} />
         </section>
-        <section className="card p-4">
-          <h2 className="mb-3 font-semibold">By list</h2>
+        <section className="panel p-6 sm:p-7">
+          <h2 className="mb-3 text-[22px] font-semibold tracking-tight">By list</h2>
           <ProgressBars rows={lists} labelOf={(k) => LISTS[k] ?? k} />
         </section>
       </div>

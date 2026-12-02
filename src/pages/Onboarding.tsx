@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { saveSettings, requestPersistentStorage } from '../db/db'
 import { LEVELS, LEVEL_RANK, TRACKS, type Level, type Question, type Settings, type Track } from '../types'
 import { cx } from '../components/bits'
+import { Logo } from '../components/Shell'
 
 export function Onboarding({ settings, questions }: { settings: Settings; questions: Question[] }) {
+  const [name, setName] = useState(settings.name)
   const [level, setLevel] = useState<Level>(settings.level)
   const [tracks, setTracks] = useState<Track[]>(settings.tracks)
   const [newPerDay, setNewPerDay] = useState(settings.newPerDay)
@@ -14,23 +16,32 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
   const toggle = (t: Track) => setTracks((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : TRACKS.map((x) => x.id).filter((x) => x === t || cur.includes(x))))
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10">
-      <h1 className="text-3xl font-bold tracking-tight">Welcome to Grind</h1>
-      <p className="mt-2 text-zinc-600 dark:text-zinc-400">
+    <div className="mx-auto max-w-3xl px-3 py-6 sm:py-10">
+      <div className="mb-6 px-2">
+        <Logo />
+      </div>
+      <div className="panel p-6 sm:p-10">
+      <h1 className="text-[34px] font-semibold tracking-tight">Welcome to Grind</h1>
+      <p className="mt-2 text-[15px] text-zinc-600">
         Solve a few questions a day. Rate how hard each one was, and Grind brings it back right before you'd forget it (spaced repetition). Everything stays in this browser.
       </p>
 
-      <section className="mt-8">
+      <label className="mt-8 block">
+        <span className="label">What should we call you? (optional)</span>
+        <input className="input mt-1.5 w-full sm:w-80" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your first name" />
+      </label>
+
+      <section className="mt-6">
         <h2 className="label">Target level</h2>
-        <div className="mt-2 grid gap-2 sm:grid-cols-3">
+        <div className="mt-2 grid gap-3 sm:grid-cols-3">
           {LEVELS.map((l) => (
             <button
               key={l.id}
               onClick={() => setLevel(l.id)}
-              className={cx('card p-3 text-left transition', level === l.id ? 'border-emerald-500 ring-2 ring-emerald-500/30' : 'hover:border-zinc-400')}
+              className={cx('rounded-2xl border p-4 text-left transition', level === l.id ? 'border-ink bg-ink text-white' : 'border-dashed border-zinc-300 hover:bg-zinc-50')}
             >
               <div className="font-semibold">{l.label}</div>
-              <div className="mt-1 text-xs text-zinc-500">{l.blurb}</div>
+              <div className={cx('mt-1 text-xs', level === l.id ? 'text-white/70' : 'text-zinc-500')}>{l.blurb}</div>
             </button>
           ))}
         </div>
@@ -44,7 +55,7 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
               key={t.id}
               onClick={() => toggle(t.id)}
               aria-pressed={tracks.includes(t.id)}
-              className={cx('btn', tracks.includes(t.id) && 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200')}
+              className={cx('btn', tracks.includes(t.id) && 'border-lime bg-lime')}
             >
               {tracks.includes(t.id) ? '✓ ' : ''}
               {t.label}
@@ -72,22 +83,23 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
       </section>
 
       <label className="mt-4 flex items-center gap-2 text-sm">
-        <input type="checkbox" className="size-4 accent-emerald-600" checked={hidePremium} onChange={(e) => setHidePremium(e.target.checked)} />
+        <input type="checkbox" className="size-4 accent-brand" checked={hidePremium} onChange={(e) => setHidePremium(e.target.checked)} />
         Hide questions that need a paid subscription (LeetCode / GreatFrontEnd / Hello Interview premium)
       </label>
 
       <div className="mt-8 flex items-center gap-4">
         <button
-          className="btn btn-primary px-5 py-2 text-base"
+          className="btn btn-primary h-12 px-6 text-[15px]"
           disabled={!tracks.length}
           onClick={async () => {
-            await saveSettings({ onboarded: true, level, tracks, newPerDay, backupIntervalDays, hidePremium, createdAt: new Date().toISOString() })
+            await saveSettings({ onboarded: true, name: name.trim(), level, tracks, newPerDay, backupIntervalDays, hidePremium, createdAt: new Date().toISOString() })
             requestPersistentStorage()
           }}
         >
           Start grinding →
         </button>
         <span className="text-sm text-zinc-500">{count} questions in your pool</span>
+      </div>
       </div>
     </div>
   )

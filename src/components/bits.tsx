@@ -1,46 +1,43 @@
 import type { ReactNode } from 'react'
 import type { CardRecord, Difficulty, Question } from '../types'
 import { TRACKS } from '../types'
-import { SOURCE_LABELS } from '../data'
+import { SOURCE_LABELS, LISTS } from '../data'
 import { MASTERED_DAYS, currentIntervalDays } from '../srs/scheduler'
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(' ')
 }
 
-const DIFF_STYLE: Record<Difficulty, string> = {
-  easy: 'text-emerald-700 bg-emerald-50 dark:text-emerald-300 dark:bg-emerald-950',
-  medium: 'text-amber-700 bg-amber-50 dark:text-amber-300 dark:bg-amber-950',
-  hard: 'text-red-700 bg-red-50 dark:text-red-300 dark:bg-red-950',
+export type Tone = 'neutral' | 'green' | 'amber' | 'violet' | 'red' | 'lime' | 'dark'
+
+const TONES: Record<Tone, string> = {
+  neutral: 'bg-zinc-100 text-zinc-600',
+  green: 'bg-emerald-50 text-emerald-700',
+  amber: 'bg-amber-50 text-amber-700',
+  violet: 'bg-brand-soft text-brand',
+  red: 'bg-red-50 text-red-700',
+  lime: 'bg-lime text-ink',
+  dark: 'bg-ink text-white',
 }
 
-export function Pill({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <span className={cx('inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium', className ?? 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300')}>
-      {children}
-    </span>
-  )
+export function Pill({ children, tone = 'neutral', className }: { children: ReactNode; tone?: Tone; className?: string }) {
+  return <span className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-medium', TONES[tone], className)}>{children}</span>
 }
+
+const DIFF_TONE: Record<Difficulty, Tone> = { easy: 'green', medium: 'amber', hard: 'red' }
 
 export function DifficultyPill({ d }: { d?: Difficulty }) {
   if (!d) return null
-  return <Pill className={DIFF_STYLE[d]}>{d[0].toUpperCase() + d.slice(1)}</Pill>
+  return <Pill tone={DIFF_TONE[d]}>{d[0].toUpperCase() + d.slice(1)}</Pill>
 }
 
-export const trackLabel = (t: string) => TRACKS.find((x) => x.id === t)?.short ?? t
+export const trackOf = (t: string) => TRACKS.find((x) => x.id === t)!
+export const trackLabel = (t: string) => trackOf(t)?.short ?? t
 
-export function QuestionMeta({ q }: { q: Question }) {
-  return (
-    <div className="flex flex-wrap items-center gap-1">
-      <Pill>{trackLabel(q.track)}</Pill>
-      <DifficultyPill d={q.difficulty} />
-      <Pill>{SOURCE_LABELS[q.source]}</Pill>
-      {q.premium && <Pill className="bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300">Premium</Pill>}
-      {q.tags.slice(0, 2).map((t) => (
-        <Pill key={t}>{t}</Pill>
-      ))}
-    </div>
-  )
+/** One-line secondary text for a question, like "LeetCode · Blind 75 · graphs". */
+export function questionSubtitle(q: Question) {
+  const list = q.lists.map((l) => LISTS[l]).filter(Boolean)[0]
+  return [SOURCE_LABELS[q.source], list, q.tags[0]].filter(Boolean).join(' · ')
 }
 
 export type Status = 'new' | 'learning' | 'mastered'
@@ -52,20 +49,59 @@ export function statusOf(card?: CardRecord): Status {
 
 export function StatusPill({ card }: { card?: CardRecord }) {
   const s = statusOf(card)
-  const cls =
-    s === 'new'
-      ? 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
-      : s === 'learning'
-        ? 'bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300'
-        : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-  return <Pill className={cls}>{s}</Pill>
+  return <Pill tone={s === 'new' ? 'violet' : s === 'learning' ? 'amber' : 'green'}>{s[0].toUpperCase() + s.slice(1)}</Pill>
+}
+
+/** Row of small dots, e.g. 5 of 8 filled. */
+export function Dots({ filled, total, color = 'bg-ink', empty = 'bg-zinc-200', size = 'size-2.5' }: { filled: number; total: number; color?: string; empty?: string; size?: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1" aria-hidden>
+      {Array.from({ length: total }, (_, i) => (
+        <span key={i} className={cx('rounded-full', size, i < filled ? color : empty)} />
+      ))}
+    </div>
+  )
+}
+
+export function TrackBadge({ track, className }: { track: string; className?: string }) {
+  return (
+    <span className={cx('inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white text-[11px] font-semibold', className)}>
+      {trackOf(track)?.code ?? '?'}
+    </span>
+  )
 }
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="card p-6 text-center">
-      <p className="font-medium">{title}</p>
-      {children && <div className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{children}</div>}
+    <div className="row p-8 text-center">
+      <p className="font-semibold">{title}</p>
+      {children && <div className="mt-1 text-sm text-zinc-500">{children}</div>}
+    </div>
+  )
+}
+
+export function PageHeader({ title, sub, children }: { title: string; sub?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 className="text-[28px] font-semibold tracking-tight sm:text-[34px]">{title}</h1>
+        {sub && <p className="mt-1 text-zinc-500">{sub}</p>}
+      </div>
+      {children && <div className="flex flex-wrap gap-3">{children}</div>}
+    </div>
+  )
+}
+
+export function QuestionMeta({ q }: { q: Question }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <Pill>{trackOf(q.track)?.code}</Pill>
+      <DifficultyPill d={q.difficulty} />
+      <Pill>{SOURCE_LABELS[q.source]}</Pill>
+      {q.premium && <Pill tone="violet">Premium</Pill>}
+      {q.tags.slice(0, 2).map((t) => (
+        <Pill key={t}>{t}</Pill>
+      ))}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 # Grind: Spaced-Repetition Interview Prep
 
 > This is the source of truth for what we're building and why. If context is lost, start here.
-> Last updated: 2026-12-02. **Status: v1 live at https://grind-reps.jesswinw.workers.dev (Cloudflare). Older Netlify copy: https://grind-reps-ba55f4.netlify.app**
+> Last updated: 2026-12-02. **Status: v1 live at https://grind-reps.jesswinw.workers.dev (Cloudflare).**
 
 ---
 
@@ -109,7 +109,7 @@ To refresh the content, re-pull the lists, edit the TS files, and bump `SEED_VER
 ## 7. Screens
 
 Today · Browse (filters: track, level, list, status, search; actions: start/review now, hide, reset, delete custom) · Stats (streak, 26-week heatmap, 14-day load, per-track and per-list progress) · Settings (level, tracks, load, retention, backup/restore, reset everything).
-Works in light and dark mode (follows the system), and on mobile.
+Light theme in a dashboard style (lime / violet / black on a lavender-gray canvas, Geist font). Works on mobile. The Today page has a sidebar, top bar with search (⌘K), stat cards, your queue (Today / This week / Up next), week at a glance, a focus suggestion based on Again/Hard ratings, and per-track progress.
 
 ---
 
@@ -144,7 +144,8 @@ Code map: `src/types.ts` · `src/data/` (seeds) · `src/db/db.ts` · `src/srs/sc
 ### Next
 - [x] `git init` and a first commit
 - [x] Deploy: Cloudflare Workers static assets (`grind-reps`, config in `wrangler.jsonc`). Redeploy with `npm run deploy`
-- [x] Earlier Netlify deploy (`grind-reps-ba55f4`), no longer updated by `npm run deploy`
+- [x] Earlier Netlify deploy deleted (2026-12-02)
+- [x] Redesign: dashboard layout (sidebar, top bar, stat cards, queue, week at a glance, focus suggestion, track progress); lime / violet / black palette, Geist font, light theme
 - [ ] Try it for a week, then tune the defaults (new/day, retention, max interval)
 
 ### Later / nice-to-have
@@ -170,4 +171,5 @@ Code map: `src/types.ts` · `src/data/` (seeds) · `src/db/db.ts` · `src/srs/sc
 | 2026-12-02 | DSA reviews mean a full re-solve, no "recall only" | User decision |
 | 2026-12-02 | "Used solution" caps the rating at Hard | Keeps the schedule honest |
 | 2026-12-02 | Hash routing + relative base | Deploys to any static host with no config |
+| 2026-12-02 | Redesign to a light dashboard look from a reference screenshot; drop dark mode | User request |
 | 2026-12-02 | Host on Cloudflare Workers static assets (not classic Pages) | User asked for Cloudflare; Workers is Cloudflare's current static-hosting path |

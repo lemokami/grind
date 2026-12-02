@@ -5,12 +5,12 @@ import { LEVELS, TRACKS, type Track } from '../types'
 import { downloadBackup, importBackup, parseBackup, type ImportMode } from '../lib/backup'
 import { wipeEverything } from '../lib/actions'
 import { SEED_VERSION } from '../data'
-import { cx } from '../components/bits'
+import { PageHeader, cx } from '../components/bits'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="card p-4">
-      <h2 className="mb-3 font-semibold">{title}</h2>
+    <section className="panel p-6 sm:p-7">
+      <h2 className="mb-4 text-[22px] font-semibold tracking-tight">{title}</h2>
       {children}
     </section>
   )
@@ -46,15 +46,21 @@ export function SettingsPage({ data }: { data: AppData }) {
   }
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
+    <div className="space-y-6">
+      <section className="panel p-6 sm:p-7">
+        <PageHeader title="Settings" sub="Everything is saved in this browser as you change it." />
+        <label className="mt-6 block">
+          <span className="label">Your name (used in the greeting)</span>
+          <input className="input mt-1.5 w-full sm:w-80" defaultValue={settings.name} onBlur={(e) => saveSettings({ name: e.target.value.trim() })} placeholder="Your first name" />
+        </label>
+      </section>
 
       <Section title="Level">
         <div className="grid gap-2 sm:grid-cols-3">
           {LEVELS.map((l) => (
-            <button key={l.id} onClick={() => saveSettings({ level: l.id })} className={cx('rounded-lg border p-3 text-left', settings.level === l.id ? 'border-emerald-500 ring-2 ring-emerald-500/30' : 'border-zinc-200 hover:border-zinc-400 dark:border-zinc-800')}>
+            <button key={l.id} onClick={() => saveSettings({ level: l.id })} className={cx('rounded-2xl border p-4 text-left transition', settings.level === l.id ? 'border-ink bg-ink text-white' : 'border-dashed border-zinc-300 hover:bg-zinc-50')}>
               <div className="font-semibold">{l.label}</div>
-              <div className="mt-1 text-xs text-zinc-500">{l.blurb}</div>
+              <div className={cx('mt-1 text-xs', settings.level === l.id ? 'text-white/70' : 'text-zinc-500')}>{l.blurb}</div>
             </button>
           ))}
         </div>
@@ -63,7 +69,7 @@ export function SettingsPage({ data }: { data: AppData }) {
       <Section title="Tracks">
         <div className="flex flex-wrap gap-2">
           {TRACKS.map((t) => (
-            <button key={t.id} onClick={() => toggleTrack(t.id)} aria-pressed={settings.tracks.includes(t.id)} className={cx('btn', settings.tracks.includes(t.id) && 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200')}>
+            <button key={t.id} onClick={() => toggleTrack(t.id)} aria-pressed={settings.tracks.includes(t.id)} className={cx('btn', settings.tracks.includes(t.id) && 'border-lime bg-lime')}>
               {settings.tracks.includes(t.id) ? '✓ ' : ''}
               {t.label}
             </button>
@@ -97,14 +103,14 @@ export function SettingsPage({ data }: { data: AppData }) {
             </select>
           </label>
           <label className="flex items-center gap-2 self-end text-sm">
-            <input type="checkbox" className="size-4 accent-emerald-600" checked={settings.hidePremium} onChange={(e) => saveSettings({ hidePremium: e.target.checked })} />
+            <input type="checkbox" className="size-4 accent-brand" checked={settings.hidePremium} onChange={(e) => saveSettings({ hidePremium: e.target.checked })} />
             Hide premium (paid) questions from new picks
           </label>
         </div>
       </Section>
 
       <Section title="Backup & restore">
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="text-sm text-zinc-600">
           Your progress lives only in this browser ({cards.length} questions, {reviews.length} reviews). Clearing site data or switching browsers loses it. Download a backup regularly.
         </p>
         <p className="mt-1 text-xs text-zinc-500">
@@ -130,7 +136,7 @@ export function SettingsPage({ data }: { data: AppData }) {
             </select>
           </label>
         </div>
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-dashed border-zinc-300 pt-4">
           <select className="input" value={mode} onChange={(e) => setMode(e.target.value as ImportMode)} aria-label="Import mode">
             <option value="merge">Merge (keep newest per question)</option>
             <option value="replace">Replace everything</option>
@@ -140,7 +146,7 @@ export function SettingsPage({ data }: { data: AppData }) {
             Import backup…
           </button>
         </div>
-        {msg && <p className={cx('mt-2 text-sm', msg.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400')}>{msg.text}</p>}
+        {msg && <p className={cx('mt-2 text-sm', msg.ok ? 'text-emerald-700' : 'text-red-700')}>{msg.text}</p>}
       </Section>
 
       <Section title="Danger zone">

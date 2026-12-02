@@ -4,7 +4,8 @@ import { RATING_LABELS } from '../types'
 import { previewIntervals, type Grade } from '../srs/scheduler'
 import { rateQuestion, saveNotes } from '../lib/actions'
 import { formatInterval } from '../lib/dates'
-import { QuestionMeta, cx } from './bits'
+import { ExternalLink, Timer, X } from 'lucide-react'
+import { QuestionMeta, TrackBadge, cx } from './bits'
 
 const HOW_TO: Record<string, string> = {
   dsa: 'Re-solve it fully from scratch (no peeking at your old code). Rate honestly: Again if you could not get a working solution.',
@@ -16,10 +17,10 @@ const HOW_TO: Record<string, string> = {
 }
 
 const RATING_STYLE: Record<Grade, string> = {
-  1: 'border-red-300 hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-950',
-  2: 'border-amber-300 hover:bg-amber-50 dark:border-amber-900 dark:hover:bg-amber-950',
-  3: 'border-emerald-300 hover:bg-emerald-50 dark:border-emerald-900 dark:hover:bg-emerald-950',
-  4: 'border-sky-300 hover:bg-sky-50 dark:border-sky-900 dark:hover:bg-sky-950',
+  1: 'border-red-200 bg-red-50/60 text-red-900 hover:bg-red-50',
+  2: 'border-amber-200 bg-amber-50/60 text-amber-900 hover:bg-amber-50',
+  3: 'border-zinc-200 bg-lime text-ink hover:bg-lime-strong',
+  4: 'border-brand bg-brand text-white hover:bg-[#2f0bb5]',
 }
 
 const RATING_HELP: Record<Grade, string> = {
@@ -104,58 +105,62 @@ export function ReviewPanel({
   }, [])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4" onClick={() => onClose(false)}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onClick={() => onClose(false)}>
       <div
         ref={dialogRef}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="review-title"
-        className="card max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-b-none p-5 shadow-xl outline-none sm:rounded-xl"
+        className="panel max-h-[94vh] w-full max-w-2xl overflow-y-auto rounded-b-none p-6 shadow-2xl outline-none sm:rounded-[28px] sm:p-7"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 id="review-title" className="text-lg font-semibold leading-snug">
-              {question.title}
-            </h2>
-            <div className="mt-1.5">
-              <QuestionMeta q={question} />
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex min-w-0 gap-3">
+            <TrackBadge track={question.track} className="size-11 text-xs" />
+            <div className="min-w-0">
+              <h2 id="review-title" className="text-[22px] font-semibold leading-tight tracking-tight">
+                {question.title}
+              </h2>
+              <div className="mt-2">
+                <QuestionMeta q={question} />
+              </div>
             </div>
           </div>
-          <button className="btn px-2" onClick={() => onClose(false)} aria-label="Close">
-            ✕
+          <button className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 hover:bg-zinc-50" onClick={() => onClose(false)} aria-label="Close">
+            <X className="size-4" />
           </button>
         </div>
 
-        {question.prompt && <p className="mt-4 rounded-lg bg-zinc-50 p-3 text-sm dark:bg-zinc-800/60">{question.prompt}</p>}
+        {question.prompt && <p className="row mt-5 p-4 text-[15px]">{question.prompt}</p>}
 
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="mt-5 flex flex-wrap items-center gap-3">
           {question.url ? (
-            <button className="btn btn-primary" onClick={openQuestion}>
-              Open question ↗ <kbd className="ml-1 rounded bg-white/20 px-1 text-[10px]">O</kbd>
+            <button className="btn btn-primary h-12 px-5 text-[15px]" onClick={openQuestion}>
+              Open question <ExternalLink className="size-4" />
+              <kbd className="rounded-md bg-white/15 px-1.5 text-[11px]">O</kbd>
             </button>
           ) : (
-            <button className="btn btn-primary" onClick={() => setStartedAt(Date.now())} disabled={startedAt != null}>
+            <button className="btn btn-primary h-12 px-5 text-[15px]" onClick={() => setStartedAt(Date.now())} disabled={startedAt != null}>
               Start timer
             </button>
           )}
-          <span className="font-mono text-sm tabular-nums text-zinc-500" aria-label="Elapsed time">
-            ⏱ {startedAt ? fmtTime(elapsed) : '0:00'}
+          <span className="flex h-12 items-center gap-2 rounded-xl bg-lime px-4 font-semibold tabular-nums" aria-label="Elapsed time">
+            <Timer className="size-4" /> {startedAt ? fmtTime(elapsed) : '0:00'}
           </span>
           {card && (
-            <span className="text-xs text-zinc-500">
+            <span className="text-sm text-zinc-500">
               Reviewed {card.reviews}× · last {card.lastReviewedAt.toLocaleDateString()}
             </span>
           )}
         </div>
 
-        <p className="mt-4 text-sm text-zinc-600 dark:text-zinc-400">{HOW_TO[question.track]}</p>
+        <p className="mt-5 rounded-2xl border border-dashed border-zinc-300 p-4 text-[15px] text-zinc-700">{HOW_TO[question.track]}</p>
 
-        <label className="mt-4 block">
+        <label className="mt-5 block">
           <span className="label">Notes (kept with this question)</span>
           <textarea
-            className="input mt-1 h-20 w-full resize-y"
+            className="field mt-1.5 h-24 w-full resize-y"
             placeholder="Key insight, pattern, gotchas… e.g. 'monotonic stack, store indices'"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
@@ -163,34 +168,29 @@ export function ReviewPanel({
           />
         </label>
 
-        <label className="mt-3 block">
+        <label className="mt-4 block">
           <span className="label">Note for this attempt (optional)</span>
-          <input className="input mt-1 w-full" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. forgot the edge case for empty input" />
+          <input className="input mt-1.5 w-full" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. forgot the edge case for empty input" />
         </label>
 
-        <label className="mt-3 flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={usedSolution} onChange={(e) => setUsedSolution(e.target.checked)} className="size-4 accent-emerald-600" />
+        <label className="mt-4 flex items-center gap-2.5 text-[15px]">
+          <input type="checkbox" checked={usedSolution} onChange={(e) => setUsedSolution(e.target.checked)} className="size-4 accent-brand" />
           I looked at the solution / hints <span className="text-zinc-500">(caps the rating at Hard)</span>
         </label>
 
-        <div className="mt-5">
+        <div className="mt-6">
           <span className="label">How hard was it?</span>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {([1, 2, 3, 4] as Grade[]).map((g) => {
               const disabled = saving || (usedSolution && g > 2)
               return (
-                <button
-                  key={g}
-                  disabled={disabled}
-                  onClick={() => rate(g)}
-                  className={cx('rounded-lg border bg-white px-2 py-2 text-left transition disabled:opacity-40 dark:bg-zinc-900', RATING_STYLE[g])}
-                >
+                <button key={g} disabled={disabled} onClick={() => rate(g)} className={cx('rounded-2xl border p-3 text-left transition disabled:opacity-35', RATING_STYLE[g])}>
                   <div className="flex items-baseline justify-between">
-                    <span className="font-semibold">{RATING_LABELS[g]}</span>
-                    <kbd className="text-[10px] text-zinc-400">{g}</kbd>
+                    <span className="text-[15px] font-semibold">{RATING_LABELS[g]}</span>
+                    <kbd className="text-[11px] opacity-60">{g}</kbd>
                   </div>
-                  <div className="text-[11px] text-zinc-500">{RATING_HELP[g]}</div>
-                  <div className="mt-1 text-xs font-medium tabular-nums">{preview ? `next: ${formatInterval(preview[g])}` : '…'}</div>
+                  <div className="mt-0.5 text-xs opacity-70">{RATING_HELP[g]}</div>
+                  <div className="mt-2 text-sm font-semibold tabular-nums">{preview ? `next in ${formatInterval(preview[g])}` : '…'}</div>
                 </button>
               )
             })}

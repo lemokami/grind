@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { CardRecord, Question } from '../types'
-import { QuestionMeta } from './bits'
+import { DifficultyPill, Pill, TrackBadge, questionSubtitle } from './bits'
 
 export function QuestionRow({
   question,
@@ -14,13 +14,18 @@ export function QuestionRow({
   right?: ReactNode
 }) {
   return (
-    <li className="flex items-center gap-3 px-4 py-3">
-      <button onClick={onOpen} className="min-w-0 flex-1 text-left">
-        <div className="truncate font-medium hover:text-emerald-700 dark:hover:text-emerald-400">{question.title}</div>
-        <div className="mt-1">
-          <QuestionMeta q={question} />
-        </div>
-        {card?.notes && <div className="mt-1 truncate text-xs text-zinc-500">📝 {card.notes}</div>}
+    <li className="row flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
+      <button onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-4 text-left">
+        <TrackBadge track={question.track} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2">
+            <span className="truncate font-medium hover:text-brand">{question.title}</span>
+            <DifficultyPill d={question.difficulty} />
+            {question.premium && <Pill tone="violet">Premium</Pill>}
+          </span>
+          <span className="block truncate text-sm text-zinc-500">{questionSubtitle(question)}</span>
+          {card?.notes && <span className="mt-0.5 block truncate text-xs text-zinc-500">Note: {card.notes}</span>}
+        </span>
       </button>
       {right}
     </li>

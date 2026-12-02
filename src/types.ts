@@ -5,13 +5,13 @@ export type Level = 'junior' | 'senior' | 'staff'
 export type Difficulty = 'easy' | 'medium' | 'hard'
 export type Source = 'leetcode' | 'greatfrontend' | 'hellointerview' | 'datalemur' | 'github' | 'custom'
 
-export const TRACKS: { id: Track; label: string; short: string }[] = [
-  { id: 'dsa', label: 'DSA (LeetCode)', short: 'DSA' },
-  { id: 'frontend', label: 'Frontend / UI', short: 'Frontend' },
-  { id: 'javascript', label: 'JavaScript', short: 'JS' },
-  { id: 'sql', label: 'SQL', short: 'SQL' },
-  { id: 'system-design', label: 'System Design', short: 'HLD' },
-  { id: 'lld', label: 'Low-Level Design', short: 'LLD' },
+export const TRACKS: { id: Track; label: string; short: string; code: string; minutes: number }[] = [
+  { id: 'dsa', label: 'DSA (LeetCode)', short: 'DSA', code: 'DSA', minutes: 45 },
+  { id: 'frontend', label: 'Frontend / UI', short: 'Frontend', code: 'FE', minutes: 45 },
+  { id: 'javascript', label: 'JavaScript', short: 'JavaScript', code: 'JS', minutes: 30 },
+  { id: 'sql', label: 'SQL', short: 'SQL', code: 'SQL', minutes: 20 },
+  { id: 'system-design', label: 'System Design', short: 'System Design', code: 'HLD', minutes: 45 },
+  { id: 'lld', label: 'Low-Level Design', short: 'Low-Level Design', code: 'LLD', minutes: 45 },
 ]
 
 export const LEVELS: { id: Level; label: string; blurb: string }[] = [
@@ -62,6 +62,7 @@ export interface ReviewRecord {
 
 export interface Settings {
   onboarded: boolean
+  name: string
   level: Level
   tracks: Track[]
   newPerDay: number
@@ -77,6 +78,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
+  name: '',
   level: 'senior',
   tracks: ['dsa', 'frontend', 'javascript', 'sql', 'system-design', 'lld'],
   newPerDay: 3,

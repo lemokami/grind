@@ -1,25 +1,28 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { Plus, X } from 'lucide-react'
 import type { AppData } from '../hooks/useAppData'
 import { LEVELS, LEVEL_RANK, TRACKS, type Difficulty, type Level, type Track } from '../types'
 import { LISTS } from '../data'
 import { addCustomQuestion, deleteCustomQuestion, resetQuestion, setHidden } from '../lib/actions'
 import { ReviewPanel } from '../components/ReviewPanel'
 import { QuestionRow } from '../components/QuestionRow'
-import { Empty, Pill, StatusPill, statusOf, type Status } from '../components/bits'
+import { Empty, PageHeader, Pill, StatusPill, statusOf, type Status } from '../components/bits'
 import { formatInterval, daysBetween, startOfDay } from '../lib/dates'
 
 const PAGE = 60
 
 export function Browse({ data }: { data: AppData }) {
   const { questions, cardById, settings, questionById } = data
-  const [track, setTrack] = useState<Track | 'all'>('all')
+  const [params] = useSearchParams()
+  const [track, setTrack] = useState<Track | 'all'>(TRACKS.some((t) => t.id === params.get('track')) ? (params.get('track') as Track) : 'all')
   const [level, setLevel] = useState<Level | 'mine' | 'all'>('mine')
-  const [list, setList] = useState<string>('all')
+  const [list, setList] = useState<string>(params.get('list') && LISTS[params.get('list')!] ? params.get('list')! : 'all')
   const [status, setStatus] = useState<Status | 'all' | 'hidden'>('all')
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(params.get('q') ?? '')
   const [limit, setLimit] = useState(PAGE)
   const [openId, setOpenId] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(params.get('add') === '1')
 
   const hidden = useMemo(() => new Set(settings.hiddenIds), [settings.hiddenIds])
 
@@ -40,20 +43,24 @@ export function Browse({ data }: { data: AppData }) {
   const today = startOfDay(new Date())
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Browse</h1>
-          <p className="text-sm text-zinc-500">{filtered.length} questions</p>
-        </div>
-        <button className="btn" onClick={() => setAdding((a) => !a)}>
-          {adding ? 'Cancel' : '+ Add your own question'}
+    <div className="panel space-y-5 p-6 sm:p-7">
+      <PageHeader title="Questions" sub={`${filtered.length} of ${questions.length} questions`}>
+        <button className={adding ? 'btn h-12 px-5' : 'btn btn-primary h-12 px-5'} onClick={() => setAdding((a) => !a)}>
+          {adding ? (
+            <>
+              <X className="size-4" /> Cancel
+            </>
+          ) : (
+            <>
+              <Plus className="size-4" /> Add your own question
+            </>
+          )}
         </button>
-      </div>
+      </PageHeader>
 
       {adding && <AddCustom onDone={() => setAdding(false)} />}
 
-      <div className="card flex flex-wrap gap-2 p-3">
+      <div className="flex flex-wrap gap-2">
         <input className="input min-w-48 flex-1" placeholder="Search title or tag…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search" />
         <select className="input" value={track} onChange={(e) => setTrack(e.target.value as Track | 'all')} aria-label="Track">
           <option value="all">All tracks</option>
@@ -92,7 +99,7 @@ export function Browse({ data }: { data: AppData }) {
       {filtered.length === 0 ? (
         <Empty title="No questions match these filters" />
       ) : (
-        <ul className="card divide-y divide-zinc-200 dark:divide-zinc-800">
+        <ul className="space-y-2.5">
           {filtered.slice(0, limit).map((q) => {
             const card = cardById.get(q.id)
             const isHidden = hidden.has(q.id)
@@ -106,22 +113,22 @@ export function Browse({ data }: { data: AppData }) {
                   <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center">
                     <div className="flex items-center gap-1">
                       <StatusPill card={card} />
-                      {card && <Pill>due {daysBetween(today, card.due) <= 0 ? 'now' : `in ${formatInterval(daysBetween(today, card.due))}`}</Pill>}
+                      {card && <Pill>{daysBetween(today, card.due) <= 0 ? 'Due now' : `Due in ${formatInterval(daysBetween(today, card.due))}`}</Pill>}
                     </div>
                     <div className="flex gap-1">
-                      <button className="btn px-2 py-1 text-xs" onClick={() => setOpenId(q.id)}>
+                      <button className="btn btn-sm" onClick={() => setOpenId(q.id)}>
                         {card ? 'Review now' : 'Start'}
                       </button>
-                      <button className="btn px-2 py-1 text-xs" onClick={() => setHidden(q.id, !isHidden)} title={isHidden ? 'Show in queues again' : 'Never show this in Today'}>
+                      <button className="btn btn-sm" onClick={() => setHidden(q.id, !isHidden)} title={isHidden ? 'Show in queues again' : 'Never show this in Today'}>
                         {isHidden ? 'Unhide' : 'Hide'}
                       </button>
                       {card && (
-                        <button className="btn px-2 py-1 text-xs" onClick={() => confirm(`Reset progress for "${q.title}"? It becomes new again.`) && resetQuestion(q.id)}>
+                        <button className="btn btn-sm" onClick={() => confirm(`Reset progress for "${q.title}"? It becomes new again.`) && resetQuestion(q.id)}>
                           Reset
                         </button>
                       )}
                       {q.custom && (
-                        <button className="btn btn-danger px-2 py-1 text-xs" onClick={() => confirm(`Delete "${q.title}"?`) && deleteCustomQuestion(q.id)}>
+                        <button className="btn btn-sm btn-danger" onClick={() => confirm(`Delete "${q.title}"?`) && deleteCustomQuestion(q.id)}>
                           Delete
                         </button>
                       )}
@@ -157,7 +164,7 @@ function AddCustom({ onDone }: { onDone: () => void }) {
 
   return (
     <form
-      className="card grid gap-3 p-4 sm:grid-cols-2"
+      className="dashed grid gap-4 p-5 sm:grid-cols-2"
       onSubmit={async (e) => {
         e.preventDefault()
         if (!title.trim() || !validUrl) return
@@ -218,7 +225,7 @@ function AddCustom({ onDone }: { onDone: () => void }) {
         </label>
       </div>
       <div className="sm:col-span-2">
-        <button className="btn btn-primary" type="submit" disabled={!title.trim() || !validUrl}>
+        <button className="btn btn-primary h-11 px-5" type="submit" disabled={!title.trim() || !validUrl}>
           Add question
         </button>
         <span className="ml-3 text-xs text-zinc-500">Custom questions are introduced before seeded ones.</span>

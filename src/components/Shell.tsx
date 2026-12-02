@@ -1,0 +1,199 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { NavLink, useNavigate } from 'react-router'
+import { Bell, BookOpen, ChartColumn, ChevronDown, Flame, LayoutGrid, PanelLeft, Search, Settings as SettingsIcon, Zap } from 'lucide-react'
+import type { AppData } from '../hooks/useAppData'
+import { LEVELS, LEVEL_RANK, TRACKS } from '../types'
+import { backupDue } from '../lib/backup'
+import { buildToday } from '../lib/queue'
+import { reviewsByDay, streak } from '../lib/stats'
+import { cx } from './bits'
+
+function NavItem({ to, icon, label, badge }: { to: string; icon: ReactNode; label: string; badge?: number }) {
+  return (
+    <NavLink
+      to={to}
+      end
+      className={({ isActive }) =>
+        cx('group flex h-12 items-center gap-3 rounded-2xl px-2.5 text-[15px] font-medium transition', isActive ? 'bg-ink text-white' : 'text-zinc-700 hover:bg-zinc-50')
+      }
+    >
+      {({ isActive }) => (
+        <>
+          <span className={cx('flex size-8 items-center justify-center rounded-lg', isActive ? 'bg-lime text-ink' : 'border border-zinc-200 bg-zinc-50 text-zinc-600')}>{icon}</span>
+          <span className="flex-1">{label}</span>
+          {badge ? <span className={cx('rounded-md px-1.5 py-0.5 text-xs font-semibold', isActive ? 'bg-white/15 text-white' : 'bg-zinc-100 text-zinc-700')}>{badge}</span> : null}
+        </>
+      )}
+    </NavLink>
+  )
+}
+
+export function Logo() {
+  return (
+    <span className="flex items-center gap-2.5">
+      <span className="flex size-9 items-center justify-center rounded-xl bg-ink">
+        <Zap className="size-4.5 fill-lime text-lime" />
+      </span>
+      <span className="text-xl font-semibold tracking-tight">Grind</span>
+    </span>
+  )
+}
+
+function Sidebar({ data, dueCount }: { data: AppData; dueCount: number }) {
+  const { settings, questions, cardById } = data
+  const tracks = useMemo(() => {
+    const rank = LEVEL_RANK[settings.level]
+    return TRACKS.filter((t) => settings.tracks.includes(t.id)).map((t) => {
+      const qs = questions.filter((q) => q.track === t.id && LEVEL_RANK[q.level] <= rank)
+      return { ...t, total: qs.length, started: qs.filter((q) => cardById.has(q.id)).length }
+    })
+  }, [questions, cardById, settings.level, settings.tracks])
+
+  return (
+    <aside className="panel sticky top-6 hidden h-[calc(100vh-7.5rem)] min-h-[560px] w-[264px] shrink-0 flex-col p-4 lg:flex">
+      <div className="flex items-center justify-between px-2.5 pb-3 pt-1">
+        <span className="label">Workspace</span>
+        <PanelLeft className="size-4 text-zinc-400" />
+      </div>
+      <nav className="space-y-1.5">
+        <NavItem to="/" icon={<LayoutGrid className="size-4" />} label="Today" badge={dueCount} />
+        <NavItem to="/browse" icon={<BookOpen className="size-4" />} label="Questions" />
+        <NavItem to="/stats" icon={<ChartColumn className="size-4" />} label="Stats" />
+      </nav>
+      <div className="mx-2.5 my-5 border-t border-dashed border-zinc-300" />
+      <div className="flex items-center justify-between px-2.5 pb-2">
+        <span className="label">My tracks</span>
+        <span className="label">{tracks.length}</span>
+      </div>
+      <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+        {tracks.map((t) => (
+          <li key={t.id}>
+            <NavLink to={`/browse?track=${t.id}`} className="flex items-center gap-3 rounded-2xl px-2.5 py-2 hover:bg-zinc-50">
+              <span className="flex size-9 items-center justify-center rounded-xl border border-zinc-200 text-[11px] font-semibold">{t.code}</span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium">{t.short}</span>
+                <span className="block text-xs text-zinc-500">
+                  {t.started} / {t.total} started
+                </span>
+              </span>
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+      <div className="pt-3">
+        <NavItem to="/settings" icon={<SettingsIcon className="size-4" />} label="Settings" />
+      </div>
+    </aside>
+  )
+}
+
+function SearchBox() {
+  const navigate = useNavigate()
+  const ref = useRef<HTMLInputElement>(null)
+  const [q, setQ] = useState('')
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        ref.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  return (
+    <form
+      className="flex h-14 min-w-0 flex-1 items-center gap-3 rounded-2xl bg-white px-4 md:max-w-[450px]"
+      onSubmit={(e) => {
+        e.preventDefault()
+        navigate(`/browse?q=${encodeURIComponent(q.trim())}`)
+        ref.current?.blur()
+      }}
+      role="search"
+    >
+      <Search className="size-5 shrink-0 text-zinc-400" />
+      <input ref={ref} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search questions, tracks, patterns" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-zinc-400" aria-label="Search questions" />
+      <kbd className="hidden rounded-md bg-zinc-100 px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 sm:block">⌘K</kbd>
+    </form>
+  )
+}
+
+function Topbar({ data }: { data: AppData }) {
+  const navigate = useNavigate()
+  const { settings, reviews } = data
+  const days = useMemo(() => streak(reviewsByDay(reviews)), [reviews])
+  const needsBackup = backupDue(settings, reviews.length > 0)
+  const level = LEVELS.find((l) => l.id === settings.level)?.label
+  const initials = (settings.name.trim() || 'You')
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+
+  return (
+    <header className="flex items-center gap-3 sm:gap-4">
+      <span className="hidden w-[264px] shrink-0 px-3 lg:block">
+        <Logo />
+      </span>
+      <span className="lg:hidden">
+        <span className="flex size-10 items-center justify-center rounded-xl bg-ink">
+          <Zap className="size-5 fill-lime text-lime" />
+        </span>
+      </span>
+      <SearchBox />
+      <div className="ml-auto flex items-center gap-3">
+        <span className="hidden h-14 items-center gap-2.5 rounded-2xl bg-white px-4 text-[15px] font-medium xl:flex">
+          <Flame className="size-4.5 text-zinc-500" />
+          {days}-day streak · {level}
+        </span>
+        <button className="relative flex size-14 items-center justify-center rounded-2xl bg-white" onClick={() => navigate('/settings')} aria-label={needsBackup ? 'Backup due: open settings' : 'Notifications'} title={needsBackup ? 'Backup due' : 'No notifications'}>
+          <Bell className="size-5" />
+          {needsBackup && <span className="absolute right-4 top-3.5 size-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
+        </button>
+        <button className="hidden h-14 items-center gap-3 rounded-2xl bg-white pl-2 pr-4 text-left sm:flex" onClick={() => navigate('/settings')}>
+          <span className="flex size-10 items-center justify-center rounded-full bg-lime text-sm font-semibold">{initials}</span>
+          <span className="leading-tight">
+            <span className="block text-[15px] font-medium">{settings.name.trim() || 'Your profile'}</span>
+            <span className="block text-xs text-zinc-500">
+              {level} · {settings.tracks.length} tracks
+            </span>
+          </span>
+          <ChevronDown className="ml-2 size-4 text-zinc-500" />
+        </button>
+      </div>
+    </header>
+  )
+}
+
+function MobileNav() {
+  const items = [
+    { to: '/', label: 'Today' },
+    { to: '/browse', label: 'Questions' },
+    { to: '/stats', label: 'Stats' },
+    { to: '/settings', label: 'Settings' },
+  ]
+  return (
+    <nav className="flex gap-1 overflow-x-auto rounded-2xl bg-white p-1.5 lg:hidden">
+      {items.map((i) => (
+        <NavLink key={i.to} to={i.to} end className={({ isActive }) => cx('flex-1 whitespace-nowrap rounded-xl px-3 py-2 text-center text-sm font-medium', isActive ? 'bg-ink text-white' : 'text-zinc-600')}>
+          {i.label}
+        </NavLink>
+      ))}
+    </nav>
+  )
+}
+
+export function Shell({ data, children }: { data: AppData; children: ReactNode }) {
+  const due = useMemo(() => buildToday(data.questions, data.cards, data.settings), [data.questions, data.cards, data.settings])
+  return (
+    <div className="mx-auto max-w-[1560px] space-y-4 p-3 sm:space-y-6 sm:p-6">
+      <Topbar data={data} />
+      <MobileNav />
+      <div className="flex items-start gap-6">
+        <Sidebar data={data} dueCount={due.due.length + due.fresh.length} />
+        <main className="min-w-0 flex-1">{children}</main>
+      </div>
+    </div>
+  )
+}
