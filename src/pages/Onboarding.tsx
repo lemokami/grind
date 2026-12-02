@@ -4,6 +4,7 @@ import { saveSettings, requestPersistentStorage } from '../db/db'
 import { LEVELS, TRACKS, type Level, type Question, type Settings } from '../types'
 import { defaultSets, inPlan, tracksFromSets } from '../data/sets'
 import { SetPicker } from '../components/SetPicker'
+import { DesignCredit } from '../components/Credit'
 import { buildToday } from '../lib/queue'
 import { Segmented, cx, questionSubtitle, stagger, trackOf } from '../components/bits'
 import { Logo } from '../components/Shell'
@@ -313,6 +314,7 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
         <p className="mt-4 hidden text-center text-xs text-zinc-500 sm:block">
           Press <kbd className="rounded bg-white px-1.5 py-0.5">Enter</kbd> to continue
         </p>
+        <DesignCredit className="mt-2 text-center text-xs text-zinc-400" />
       </div>
     </div>
   )

@@ -1,7 +1,7 @@
 # Grind: Spaced-Repetition Interview Prep
 
 > This is the source of truth for what we're building and why. If context is lost, start here.
-> Last updated: 2026-12-02. **Status: v1 live at https://grind-reps.jesswinw.workers.dev (Cloudflare).**
+> Last updated: 2026-12-02. **Status: v1 live at https://grind.jess.win (Cloudflare Workers; the old https://grind-reps.jesswinw.workers.dev still works).**
 
 ---
 
@@ -113,6 +113,8 @@ To refresh the content, re-pull the lists, edit the TS files, and bump `SEED_VER
 ## 7. Screens
 
 Today · Browse (filters: track, level, list, status, search; actions: start/review now, hide, reset, delete custom) · Stats (streak, 26-week heatmap, 14-day load, per-track and per-list progress) · Settings (level, tracks, load, retention, backup/restore, reset everything).
+Design inspiration: [Edu.ai · AI Co-Teacher for K-12 lesson planning](https://dribbble.com/shots/27746307-Edu-ai-AI-Co-Teacher-for-K-12-lesson-planning) by [Nizam](https://dribbble.com/Nizamudesign) on Dribbble (credited in the README, Settings and onboarding).
+
 Light theme in a dashboard style (lime / violet / black on a lavender-gray canvas, Geist font). Works on mobile. The Today page has a sidebar, top bar with search (⌘K), stat cards, your queue (Today / This week / Up next), week at a glance, a focus suggestion based on Again/Hard ratings, and per-track progress.
 
 ---
@@ -147,7 +149,8 @@ Code map: `src/types.ts` · `src/data/` (seeds) · `src/db/db.ts` · `src/srs/sc
 
 ### Next
 - [x] `git init` and a first commit
-- [x] Deploy: Cloudflare Workers static assets (`grind-reps`, config in `wrangler.jsonc`). Redeploy with `npm run deploy`
+- [x] Deploy: Cloudflare Workers static assets (`grind-reps`, config in `wrangler.jsonc`), custom domain grind.jess.win. Redeploy with `npm run deploy`
+- [x] Pinned top bar and sidebar: only page content scrolls
 - [x] Earlier Netlify deploy deleted (2026-12-02)
 - [x] Motion pass (Emil Kowalski-style): press feedback on every control, staggered blur-in entrances, page transitions, sliding tab indicator, animated numbers, bottom-sheet review panel on mobile with faster exits, rating toasts, reduced-motion support
 - [x] Question sets + Backend track: 22 sets pre-selected by level, editable in onboarding ("What to practise" step) and Settings; Questions page filters by plan / all / any set; sticky onboarding footer

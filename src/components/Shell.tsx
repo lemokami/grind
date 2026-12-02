@@ -51,7 +51,7 @@ function Sidebar({ data, dueCount }: { data: AppData; dueCount: number }) {
   }, [questions, cardById, settings])
 
   return (
-    <aside style={{ '--i': 1 } as CSSProperties} className="enter panel sticky top-6 hidden h-[calc(100vh-7.5rem)] min-h-[560px] w-[264px] shrink-0 flex-col p-4 lg:flex">
+    <aside style={{ '--i': 1 } as CSSProperties} className="enter panel sticky top-[104px] hidden h-[calc(100vh-128px)] min-h-[480px] w-[264px] shrink-0 flex-col p-4 lg:flex">
       <div className="flex items-center justify-between px-2.5 pb-3 pt-1">
         <span className="label">Workspace</span>
         <PanelLeft className="size-4 text-zinc-400" />
@@ -194,11 +194,12 @@ export function Shell({ data, children }: { data: AppData; children: ReactNode }
   const due = useMemo(() => buildToday(data.questions, data.cards, data.settings), [data.questions, data.cards, data.settings])
   const { pathname } = useLocation()
   return (
-    <div className="mx-auto max-w-[1560px] space-y-4 p-3 sm:space-y-6 sm:p-6">
-      <div className="enter">
+    <div className="mx-auto max-w-[1560px] px-3 pb-3 sm:px-6 sm:pb-6">
+      {/* Top bar and (on phones) the tab nav stay pinned; only the page content scrolls. */}
+      <div className="enter sticky top-0 z-30 -mx-3 flex flex-col gap-3 bg-canvas/85 px-3 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 sm:py-6">
         <Topbar data={data} />
+        <MobileNav />
       </div>
-      <MobileNav />
       <div className="flex items-start gap-6">
         <Sidebar data={data} dueCount={due.due.length + due.fresh.length} />
         {/* Re-keyed per route so each page eases in. */}
