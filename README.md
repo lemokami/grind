@@ -1,6 +1,6 @@
 # Grind
 
-Live: https://grind.jess.win
+Live: https://grind.jess.win · Code: https://github.com/lemokami/grind
 
 Daily interview reps with spaced repetition: DSA (LeetCode), frontend and JavaScript (GreatFrontEnd), backend (Hello Interview, LeetCode concurrency, CodeCrafters), SQL (LeetCode, DataLemur), system design and LLD (Hello Interview and more). Pick a level and the question sets you want.
 

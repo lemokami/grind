@@ -1,7 +1,7 @@
 # Grind: Spaced-Repetition Interview Prep
 
 > This is the source of truth for what we're building and why. If context is lost, start here.
-> Last updated: 2026-12-02. **Status: v1 live at https://grind.jess.win (Cloudflare Workers; the old https://grind-reps.jesswinw.workers.dev still works).**
+> Last updated: 2026-12-02. **Status: v1 live at https://grind.jess.win (Cloudflare Workers; the old https://grind-reps.jesswinw.workers.dev still works). Code: https://github.com/lemokami/grind (public).**
 
 ---
 
@@ -151,6 +151,7 @@ Code map: `src/types.ts` · `src/data/` (seeds) · `src/db/db.ts` · `src/srs/sc
 - [x] `git init` and a first commit
 - [x] Deploy: Cloudflare Workers static assets (`grind-reps`, config in `wrangler.jsonc`), custom domain grind.jess.win. Redeploy with `npm run deploy`
 - [x] Pinned top bar and sidebar: only page content scrolls
+- [x] Public repo on GitHub (lemokami/grind); commits use the GitHub noreply email
 - [x] Earlier Netlify deploy deleted (2026-12-02)
 - [x] Motion pass (Emil Kowalski-style): press feedback on every control, staggered blur-in entrances, page transitions, sliding tab indicator, animated numbers, bottom-sheet review panel on mobile with faster exits, rating toasts, reduced-motion support
 - [x] Question sets + Backend track: 22 sets pre-selected by level, editable in onboarding ("What to practise" step) and Settings; Questions page filters by plan / all / any set; sticky onboarding footer
