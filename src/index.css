@@ -9,6 +9,12 @@
   --color-brand: #3a10d6;
   --color-brand-soft: #ece8fd;
   --color-ink: #0b0b0f;
+
+  /* Motion. Strong ease-out for anything entering or reacting to the user;
+     ease-in-out for things already on screen moving; drawer curve for sheets. */
+  --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-move: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 :root {
@@ -19,14 +25,25 @@ body {
   @apply bg-canvas font-sans text-ink antialiased;
 }
 
+/* ---------- surfaces & controls ---------- */
+
 @utility panel {
   @apply rounded-[28px] bg-white;
 }
 @utility dashed {
   @apply rounded-2xl border border-dashed border-zinc-300;
 }
+@utility press {
+  /* Pressing anything clickable gives instant, subtle feedback. */
+  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+  transition-duration: 160ms;
+  transition-timing-function: var(--ease-snappy);
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
 @utility btn {
-  @apply inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 text-sm font-semibold text-ink transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50;
+  @apply press inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-zinc-300 bg-white px-4 text-sm font-semibold text-ink select-none hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50;
 }
 @utility btn-sm {
   @apply h-8 rounded-lg px-3 text-xs;
@@ -41,14 +58,162 @@ body {
   @apply border-red-200 text-red-700 hover:bg-red-50;
 }
 @utility field {
-  @apply rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none placeholder:text-zinc-400 focus:border-brand focus:ring-4 focus:ring-brand/10;
+  @apply rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-zinc-400 focus:border-brand focus:ring-4 focus:ring-brand/10;
 }
 @utility input {
-  @apply h-10 rounded-xl border border-zinc-200 bg-white px-3 text-sm outline-none placeholder:text-zinc-400 focus:border-brand focus:ring-4 focus:ring-brand/10;
+  @apply field h-10 py-0;
 }
 @utility label {
   @apply text-sm text-zinc-500;
 }
 @utility row {
   @apply rounded-2xl bg-[#f5f6fb];
+}
+
+/* ---------- entrance animations ---------- */
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(4px);
+  }
+}
+@keyframes step-forward {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+    filter: blur(4px);
+  }
+}
+@keyframes step-back {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+    filter: blur(4px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+}
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes num-in {
+  from {
+    opacity: 0;
+    transform: translateY(35%);
+    filter: blur(3px);
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+@keyframes pop {
+  40% {
+    transform: scale(1.06);
+  }
+}
+@keyframes dot-in {
+  from {
+    transform: scale(0);
+  }
+}
+
+/* Staggered entrance: set --i on the element (0, 1, 2…). */
+@utility enter {
+  animation: enter 460ms var(--ease-snappy) both;
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+@utility step-forward {
+  animation: step-forward 360ms var(--ease-snappy) both;
+}
+@utility step-back {
+  animation: step-back 360ms var(--ease-snappy) both;
+}
+@utility grow-x {
+  transform-origin: left;
+  animation: grow-x 800ms var(--ease-snappy) both;
+  animation-delay: calc(150ms + var(--i, 0) * 60ms);
+}
+@utility num-in {
+  display: inline-block;
+  animation: num-in 380ms var(--ease-snappy) both;
+}
+@utility dot-in {
+  animation: dot-in 320ms var(--ease-snappy) both;
+  animation-delay: calc(200ms + var(--i, 0) * 30ms);
+}
+
+/* Review panel: centered dialog on desktop, bottom sheet on phones. */
+.overlay {
+  animation: fade-in 200ms ease-out both;
+}
+.overlay[data-closing] {
+  animation: fade-out 150ms ease-in both;
+}
+.dialog {
+  animation: dialog-in 240ms var(--ease-snappy) both;
+}
+.dialog[data-closing] {
+  animation: dialog-out 150ms ease-in both;
+}
+@media (max-width: 639px) {
+  .dialog {
+    animation: sheet-in 420ms var(--ease-drawer) both;
+  }
+  .dialog[data-closing] {
+    animation: sheet-out 240ms var(--ease-drawer) both;
+  }
+}
+
+/* Respect reduced motion: keep fades, drop movement. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
 }

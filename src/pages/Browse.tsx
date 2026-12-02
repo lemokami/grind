@@ -100,12 +100,13 @@ export function Browse({ data }: { data: AppData }) {
         <Empty title="No questions match these filters" />
       ) : (
         <ul className="space-y-2.5">
-          {filtered.slice(0, limit).map((q) => {
+          {filtered.slice(0, limit).map((q, i) => {
             const card = cardById.get(q.id)
             const isHidden = hidden.has(q.id)
             return (
               <QuestionRow
                 key={q.id}
+                index={i}
                 question={q}
                 card={card}
                 onOpen={() => setOpenId(q.id)}

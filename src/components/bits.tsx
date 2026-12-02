@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { CardRecord, Difficulty, Question } from '../types'
 import { TRACKS } from '../types'
 import { SOURCE_LABELS, LISTS } from '../data'
@@ -57,7 +57,7 @@ export function Dots({ filled, total, color = 'bg-ink', empty = 'bg-zinc-200', s
   return (
     <div className="flex flex-wrap items-center gap-1" aria-hidden>
       {Array.from({ length: total }, (_, i) => (
-        <span key={i} className={cx('rounded-full', size, i < filled ? color : empty)} />
+        <span key={i} className={cx('dot-in rounded-full', size, i < filled ? color : empty)} style={{ '--i': i } as CSSProperties} />
       ))}
     </div>
   )
@@ -101,6 +101,57 @@ export function QuestionMeta({ q }: { q: Question }) {
       {q.premium && <Pill tone="violet">Premium</Pill>}
       {q.tags.slice(0, 2).map((t) => (
         <Pill key={t}>{t}</Pill>
+      ))}
+    </div>
+  )
+}
+
+/** Re-mounts on change so the new value slides in (tabular figures avoid layout shift). */
+export function AnimatedNumber({ value, className }: { value: string | number; className?: string }) {
+  return (
+    <span key={value} className={cx('num-in tabular-nums', className)}>
+      {value}
+    </span>
+  )
+}
+
+/** Stagger index for the .enter / .grow-x / .dot-in utilities. */
+export const stagger = (i: number) => ({ '--i': i }) as CSSProperties
+
+/** Segmented control with an indicator that slides between options. */
+export function Segmented<T extends string>({ options, value, onChange, className }: { options: [T, string][]; value: T; onChange: (v: T) => void; className?: string }) {
+  const refs = useRef(new Map<T, HTMLButtonElement>())
+  const [box, setBox] = useState<{ x: number; w: number } | null>(null)
+  const [ready, setReady] = useState(false)
+  useLayoutEffect(() => {
+    const el = refs.current.get(value)
+    if (el) setBox({ x: el.offsetLeft, w: el.offsetWidth })
+    // Enable the transition only after the first measurement, so it doesn't slide in from 0 on mount.
+    const t = requestAnimationFrame(() => setReady(true))
+    return () => cancelAnimationFrame(t)
+  }, [value])
+  return (
+    <div className={cx('relative flex rounded-2xl border border-zinc-300 p-1', className)} role="tablist">
+      {box && (
+        <span
+          aria-hidden
+          className={cx('absolute inset-y-1 left-0 rounded-xl bg-ink', ready && 'transition-[transform,width] duration-300 ease-snappy')}
+          style={{ transform: `translateX(${box.x}px)`, width: box.w }}
+        />
+      )}
+      {options.map(([id, label]) => (
+        <button
+          key={id}
+          ref={(el) => {
+            if (el) refs.current.set(id, el)
+          }}
+          role="tab"
+          aria-selected={value === id}
+          onClick={() => onChange(id)}
+          className={cx('press relative z-10 rounded-xl px-4 py-2 text-[15px] font-medium transition-colors duration-200', value === id ? 'text-white' : 'text-zinc-600 hover:text-ink')}
+        >
+          {label}
+        </button>
       ))}
     </div>
   )

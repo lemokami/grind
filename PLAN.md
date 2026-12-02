@@ -145,6 +145,8 @@ Code map: `src/types.ts` · `src/data/` (seeds) · `src/db/db.ts` · `src/srs/sc
 - [x] `git init` and a first commit
 - [x] Deploy: Cloudflare Workers static assets (`grind-reps`, config in `wrangler.jsonc`). Redeploy with `npm run deploy`
 - [x] Earlier Netlify deploy deleted (2026-12-02)
+- [x] Motion pass (Emil Kowalski-style): press feedback on every control, staggered blur-in entrances, page transitions, sliding tab indicator, animated numbers, bottom-sheet review panel on mobile with faster exits, rating toasts, reduced-motion support
+- [x] Six-step onboarding (welcome → name → level → tracks → pace → ready) with directional slide transitions, Enter to continue, and a preview of your first questions
 - [x] Redesign: dashboard layout (sidebar, top bar, stat cards, queue, week at a glance, focus suggestion, track progress); lime / violet / black palette, Geist font, light theme
 - [ ] Try it for a week, then tune the defaults (new/day, retention, max interval)
 

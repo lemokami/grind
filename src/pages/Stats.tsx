@@ -4,7 +4,7 @@ import type { AppData } from '../hooks/useAppData'
 import { LISTS } from '../data'
 import { listProgress, longestStreak, reviewsByDay, streak, trackProgress, upcomingLoad, type Progress } from '../lib/stats'
 import { addDays, dayKey, startOfDay } from '../lib/dates'
-import { PageHeader, trackLabel } from '../components/bits'
+import { PageHeader, stagger, trackLabel } from '../components/bits'
 
 // Single-hue sequential ramp (brand violet), light → dark. Level 0 = no activity.
 const HEAT = ['bg-zinc-100', 'bg-[#d9d1fc]', 'bg-[#a693f5]', 'bg-brand', 'bg-[#1d0870]']
@@ -22,7 +22,7 @@ function Tile({ label, value, sub, lime }: { label: string; value: string | numb
 function ProgressBars({ rows, labelOf }: { rows: Progress[]; labelOf: (k: string) => string }) {
   return (
     <ul className="space-y-3">
-      {rows.map((r) => {
+      {rows.map((r, i) => {
         const pct = (n: number) => (r.total ? (n / r.total) * 100 : 0)
         return (
           <li key={r.key}>
@@ -33,8 +33,8 @@ function ProgressBars({ rows, labelOf }: { rows: Progress[]; labelOf: (k: string
               </span>
             </div>
             <div className="mt-2 flex h-2 gap-0.5 overflow-hidden rounded-full bg-zinc-100" role="img" aria-label={`${r.started} of ${r.total} started, ${r.mastered} mastered`}>
-              <div className="rounded-full bg-ink" style={{ width: `${pct(r.mastered)}%` }} />
-              <div className="rounded-full bg-brand/45" style={{ width: `${pct(r.started - r.mastered)}%` }} />
+              <div className="grow-x rounded-full bg-ink" style={{ width: `${pct(r.mastered)}%`, ...stagger(i) }} />
+              <div className="grow-x rounded-full bg-brand/45" style={{ width: `${pct(r.started - r.mastered)}%`, ...stagger(i) }} />
             </div>
           </li>
         )
@@ -105,7 +105,7 @@ export function Stats({ data }: { data: AppData }) {
           {load.map((l, i) => (
             <div key={i} className="group relative flex h-full flex-1 flex-col items-center justify-end" title={`${format(l.date, 'EEE d MMM')}: ${l.count} due`}>
               <span className="mb-1 text-[10px] tabular-nums text-zinc-500 opacity-0 group-hover:opacity-100">{l.count}</span>
-              <div className={`w-full rounded-t-[6px] ${i === 0 ? 'bg-brand' : 'bg-ink'} group-hover:opacity-80`} style={{ height: `${(l.count / maxLoad) * 85}%`, minHeight: l.count ? 2 : 0 }} />
+              <div className={`w-full origin-bottom rounded-t-[6px] ${i === 0 ? 'bg-brand' : 'bg-ink'} transition-opacity group-hover:opacity-80`} style={{ height: `${(l.count / maxLoad) * 85}%`, minHeight: l.count ? 2 : 0 }} />
               <span className="mt-1 text-[10px] text-zinc-500">{i === 0 ? 'Today' : format(l.date, 'EEEEE')}</span>
             </div>
           ))}

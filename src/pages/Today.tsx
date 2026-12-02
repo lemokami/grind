@@ -11,7 +11,7 @@ import { addDays, dayKey, daysBetween, endOfToday, startOfDay } from '../lib/dat
 import { downloadBackup } from '../lib/backup'
 import { MASTERED_DAYS, currentIntervalDays } from '../srs/scheduler'
 import { ReviewPanel } from '../components/ReviewPanel'
-import { Dots, Empty, Pill, cx, questionSubtitle, trackLabel, trackOf, type Tone } from '../components/bits'
+import { AnimatedNumber, Dots, Empty, Pill, Segmented, cx, questionSubtitle, stagger, trackLabel, trackOf, type Tone } from '../components/bits'
 
 type Tab = 'today' | 'week' | 'next'
 
@@ -37,7 +37,7 @@ function StatCard({ title, value, unit, dots, pill }: { title: string; value: st
     <div className="dashed flex min-h-[188px] flex-col p-5">
       <p className="text-[15px] text-zinc-700">{title}</p>
       <p className="mt-auto flex items-baseline gap-2 pt-6">
-        <span className="text-[38px] font-semibold leading-none tracking-tight">{value}</span>
+        <AnimatedNumber value={value} className="text-[38px] font-semibold leading-none tracking-tight" />
         {unit && <span className="text-sm text-zinc-500">{unit}</span>}
       </p>
       <div className="mt-4">{dots}</div>
@@ -144,7 +144,7 @@ export function Today({ data }: { data: AppData }) {
     <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
       {/* ---------------- main column ---------------- */}
       <div className="min-w-0 flex-1 space-y-6">
-        <section className="@container panel p-6 sm:p-7">
+        <section className="@container enter panel p-6 sm:p-7" style={stagger(0)}>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="max-w-md">
               <h1 className="text-[30px] font-semibold tracking-tight sm:text-[34px]">
@@ -167,16 +167,18 @@ export function Today({ data }: { data: AppData }) {
           </div>
 
           <div className="mt-7 grid gap-3 @sm:grid-cols-2 @xl:grid-cols-4">
-            <div className="relative min-h-[188px] rounded-2xl bg-zinc-100 sm:-rotate-0">
-              <div className="dashed absolute inset-0 flex -rotate-2 flex-col border-ink bg-lime p-5">
+            <div className="group relative min-h-[188px] rounded-2xl bg-zinc-100">
+              <div className="dashed absolute inset-0 flex -rotate-2 flex-col border-ink bg-lime p-5 transition-transform duration-500 ease-snappy group-hover:-translate-y-1 group-hover:rotate-0">
                 <p className="text-[15px] font-medium">Time logged</p>
-                <p className="mt-auto pt-4 text-[38px] font-semibold leading-none tracking-tight">{fmtMinutes(minutesThisWeek)}</p>
+                <p className="mt-auto pt-4 text-[38px] font-semibold leading-none tracking-tight">
+                  <AnimatedNumber value={fmtMinutes(minutesThisWeek)} />
+                </p>
                 <div className="mt-4">
                   <Dots filled={activeDaysThisWeek} total={7} color="bg-ink" empty="bg-ink/15" size="size-3" />
                 </div>
-                <span className="mt-4 inline-flex w-fit items-center gap-1.5 rounded-lg bg-ink px-2.5 py-1 text-xs font-semibold text-white">
+                <span className="mt-4 inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-lg bg-ink px-2.5 py-1 text-xs font-semibold text-white">
                   <ArrowUp className="size-3" />
-                  {change == null ? `${activeDaysThisWeek} active ${activeDaysThisWeek === 1 ? 'day' : 'days'}` : `${change >= 0 ? '+' : ''}${change}% vs last week`}
+                  {change == null ? `${activeDaysThisWeek}/7 days` : `${change >= 0 ? '+' : ''}${change}% vs last wk`}
                 </span>
               </div>
             </div>
@@ -220,28 +222,24 @@ export function Today({ data }: { data: AppData }) {
           </div>
         </section>
 
-        <section className="panel p-6 sm:p-7">
+        <section className="enter panel p-6 sm:p-7" style={stagger(2)}>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-[22px] font-semibold tracking-tight">Your queue</h2>
               <p className="text-sm text-zinc-500">{format(now, 'EEEE d MMMM')}</p>
             </div>
-            <div className="flex rounded-2xl border border-zinc-300 p-1" role="tablist">
-              {(
-                [
-                  ['today', 'Today'],
-                  ['week', 'This week'],
-                  ['next', 'Up next'],
-                ] as [Tab, string][]
-              ).map(([id, label]) => (
-                <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={cx('rounded-xl px-4 py-2 text-[15px] font-medium transition', tab === id ? 'bg-ink text-white' : 'text-zinc-600 hover:text-ink')}>
-                  {label}
-                </button>
-              ))}
-            </div>
+            <Segmented<Tab>
+              value={tab}
+              onChange={setTab}
+              options={[
+                ['today', 'Today'],
+                ['week', 'This week'],
+                ['next', 'Up next'],
+              ]}
+            />
           </div>
 
-          <ul className="mt-5 space-y-2.5">
+          <ul key={tab} className="mt-5 space-y-2.5">
             {rows.length === 0 && (
               <li>
                 <Empty title={tab === 'today' ? 'All done for today 🎉' : tab === 'week' ? 'Nothing scheduled this week' : 'No more new questions at your level'}>
@@ -257,9 +255,9 @@ export function Today({ data }: { data: AppData }) {
                 </Empty>
               </li>
             )}
-            {rows.map((r) => (
-              <li key={r.question.id}>
-                <button onClick={() => setOpenId(r.question.id)} className="row flex w-full items-center gap-4 px-4 py-3.5 text-left transition hover:bg-[#eef0f8] sm:px-5">
+            {rows.map((r, i) => (
+              <li key={r.question.id} className="enter" style={stagger(Math.min(i, 8))}>
+                <button onClick={() => setOpenId(r.question.id)} className="press group row flex w-full items-center gap-4 px-4 py-3.5 text-left hover:bg-[#eef0f8] sm:px-5">
                   <span className="w-12 shrink-0 text-[17px] font-semibold">{r.lead}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{r.question.title}</span>
@@ -270,8 +268,8 @@ export function Today({ data }: { data: AppData }) {
                   <span className="hidden w-24 sm:block">
                     <Pill tone={r.status.tone}>{r.status.label}</Pill>
                   </span>
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white">
-                    <ChevronRight className="size-4" />
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white transition-colors duration-200 group-hover:bg-ink group-hover:text-white">
+                    <ChevronRight className="size-4 transition-transform duration-200 ease-snappy group-hover:translate-x-0.5" />
                   </span>
                 </button>
               </li>
@@ -291,12 +289,14 @@ export function Today({ data }: { data: AppData }) {
           </div>
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
             {glance.map((g, i) => (
-              <div key={i} className={cx('flex min-h-[140px] flex-col rounded-2xl p-4', i === 0 ? 'bg-ink text-white' : 'dashed')}>
+              <div key={i} style={stagger(i + 3)} className={cx('enter flex min-h-[140px] flex-col rounded-2xl p-4', i === 0 ? 'bg-ink text-white' : 'dashed')}>
                 <div className="flex justify-between text-sm">
                   <span className="font-semibold">{format(g.d, 'EEE')}</span>
                   <span className={i === 0 ? 'text-white/60' : 'text-zinc-500'}>{format(g.d, 'd')}</span>
                 </div>
-                <p className={cx('mt-auto text-3xl font-semibold', i === 0 && 'text-lime')}>{g.count}</p>
+                <p className={cx('mt-auto text-3xl font-semibold', i === 0 && 'text-lime')}>
+                  <AnimatedNumber value={g.count} />
+                </p>
                 <p className={cx('text-sm', i === 0 ? 'text-white/60' : 'text-zinc-500')}>{g.count === 1 ? 'question' : 'questions'}</p>
                 <div className="mt-2">
                   <Dots filled={Math.min(g.done, 8)} total={Math.min(Math.max(g.count, 1), 8)} color={i === 0 ? 'bg-lime' : 'bg-ink'} empty={i === 0 ? 'bg-white/25' : 'bg-brand-soft'} size="size-2" />
@@ -309,7 +309,7 @@ export function Today({ data }: { data: AppData }) {
 
       {/* ---------------- right column ---------------- */}
       <div className="w-full shrink-0 space-y-6 xl:w-[364px]">
-        <section className="rounded-[28px] bg-brand p-6 text-white">
+        <section className="enter rounded-[28px] bg-brand p-6 text-white" style={stagger(1)}>
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-lime px-2.5 py-1 text-xs font-semibold text-ink">
               <Sparkles className="size-3" /> Focus suggestion
@@ -325,7 +325,7 @@ export function Today({ data }: { data: AppData }) {
             {weakSpots.length
               ? weakSpots.map((w) => (
                   <li key={w.track + w.tag}>
-                    <button onClick={() => navigate(`/browse?track=${w.track}&q=${encodeURIComponent(w.tag)}`)} className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-white/30 p-4 text-left hover:bg-white/5">
+                    <button onClick={() => navigate(`/browse?track=${w.track}&q=${encodeURIComponent(w.tag)}`)} className="press group flex w-full items-center gap-3 rounded-2xl border border-dashed border-white/30 p-4 text-left hover:border-white/60 hover:bg-white/5">
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">
                           {trackOf(w.track).code} · {w.tag}
@@ -334,20 +334,20 @@ export function Today({ data }: { data: AppData }) {
                           {w.hard} of {w.total} reviews were Again or Hard
                         </span>
                       </span>
-                      <ArrowUpRight className="size-4 shrink-0" />
+                      <ArrowUpRight className="size-4 shrink-0 transition-transform duration-200 ease-snappy group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                     </button>
                   </li>
                 ))
               : queue.fresh.slice(0, 2).map((q) => (
                   <li key={q.id}>
-                    <button onClick={() => setOpenId(q.id)} className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-white/30 p-4 text-left hover:bg-white/5">
+                    <button onClick={() => setOpenId(q.id)} className="press group flex w-full items-center gap-3 rounded-2xl border border-dashed border-white/30 p-4 text-left hover:border-white/60 hover:bg-white/5">
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">
                           {trackOf(q.track).code} · {q.title}
                         </span>
                         <span className="block truncate text-sm text-white/70">{questionSubtitle(q)}</span>
                       </span>
-                      <ArrowUpRight className="size-4 shrink-0" />
+                      <ArrowUpRight className="size-4 shrink-0 transition-transform duration-200 ease-snappy group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                     </button>
                   </li>
                 ))}
@@ -357,18 +357,18 @@ export function Today({ data }: { data: AppData }) {
           </button>
         </section>
 
-        <section className="panel p-6">
+        <section className="enter panel p-6" style={stagger(3)}>
           <div className="flex items-center justify-between">
             <h2 className="text-[22px] font-semibold tracking-tight">Track progress</h2>
             <Pill tone="amber">{queue.due.length} due</Pill>
           </div>
           <ul className="mt-5 space-y-3">
-            {trackRows.map((t) => {
+            {trackRows.map((t, i) => {
               const pct = t.total ? Math.round((t.started / t.total) * 100) : 0
               const complete = t.total > 0 && t.started === t.total
               return (
                 <li key={t.id}>
-                  <Link to={`/browse?track=${t.id}`} className="dashed block p-4 hover:bg-zinc-50">
+                  <Link to={`/browse?track=${t.id}`} className="press dashed block p-4 hover:bg-zinc-50">
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="font-semibold">{t.short}</p>
@@ -379,14 +379,14 @@ export function Today({ data }: { data: AppData }) {
                       </span>
                     </div>
                     <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-zinc-100" role="img" aria-label={`${pct}% started`}>
-                      <div className={cx('h-full rounded-full', complete ? 'bg-emerald-600' : 'bg-ink')} style={{ width: `${Math.max(pct, t.started ? 3 : 0)}%` }} />
+                      <div className={cx('grow-x h-full rounded-full transition-[width] duration-500 ease-snappy', complete ? 'bg-emerald-600' : 'bg-ink')} style={{ width: `${Math.max(pct, t.started ? 3 : 0)}%`, ...stagger(i) }} />
                     </div>
                   </Link>
                 </li>
               )
             })}
           </ul>
-          <button onClick={() => downloadBackup()} className="mt-5 flex w-full items-center gap-3 rounded-2xl bg-brand-soft p-4 text-left hover:bg-[#e2dcfc]">
+          <button onClick={() => downloadBackup()} className="press mt-5 flex w-full items-center gap-3 rounded-2xl bg-brand-soft p-4 text-left hover:bg-[#e2dcfc]">
             <span className="flex size-9 items-center justify-center rounded-xl bg-[#d4cbfb] text-brand">
               <Clock className="size-4" />
             </span>

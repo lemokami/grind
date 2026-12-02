@@ -3,7 +3,8 @@ import type { CardRecord, Question, Settings } from '../types'
 import { RATING_LABELS } from '../types'
 import { previewIntervals, type Grade } from '../srs/scheduler'
 import { rateQuestion, saveNotes } from '../lib/actions'
-import { formatInterval } from '../lib/dates'
+import { daysBetween, formatInterval, startOfDay } from '../lib/dates'
+import { toast } from './Toast'
 import { ExternalLink, Timer, X } from 'lucide-react'
 import { QuestionMeta, TrackBadge, cx } from './bits'
 
@@ -53,7 +54,17 @@ export function ReviewPanel({
   const [notes, setNotes] = useState(card?.notes ?? '')
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const [picked, setPicked] = useState<Grade | null>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
+
+  // Play the exit animation (shorter than the entrance), then unmount.
+  const close = (rated: boolean) => {
+    if (closing) return
+    setClosing(true)
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    setTimeout(() => onClose(rated), reduce ? 0 : window.innerWidth < 640 ? 240 : 150)
+  }
 
   useEffect(() => {
     previewIntervals(card?.fsrs, settings).then(setPreview)
@@ -74,6 +85,7 @@ export function ReviewPanel({
     if (saving) return
     if (usedSolution && g > 2) return
     setSaving(true)
+    setPicked(g)
     if (card && notes !== card.notes) await saveNotes(question.id, notes)
     const saved = await rateQuestion({
       questionId: question.id,
@@ -83,7 +95,10 @@ export function ReviewPanel({
       note: note.trim(),
     })
     if (notes && !card) await saveNotes(saved.questionId, notes)
-    onClose(true)
+    const days = daysBetween(startOfDay(new Date()), saved.due)
+    const shown = (usedSolution ? Math.min(g, 2) : g) as Grade
+    toast(`${RATING_LABELS[shown]} · ${question.title}`, `Next review ${days <= 1 ? 'tomorrow' : `in ${formatInterval(days)}`}`)
+    close(true)
   }
 
   useEffect(() => {
@@ -92,7 +107,7 @@ export function ReviewPanel({
         if (e.key === 'Escape') (e.target as HTMLElement).blur()
         return
       }
-      if (e.key === 'Escape') onClose(false)
+      if (e.key === 'Escape') close(false)
       if (['1', '2', '3', '4'].includes(e.key)) rate(Number(e.key) as Grade)
       if (e.key === 'o' && question.url) openQuestion()
     }
@@ -105,14 +120,15 @@ export function ReviewPanel({
   }, [])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onClick={() => onClose(false)}>
+    <div className="overlay fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" data-closing={closing || undefined} onClick={() => close(false)}>
       <div
         ref={dialogRef}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="review-title"
-        className="panel max-h-[94vh] w-full max-w-2xl overflow-y-auto rounded-b-none p-6 shadow-2xl outline-none sm:rounded-[28px] sm:p-7"
+        data-closing={closing || undefined}
+        className="dialog panel max-h-[94vh] w-full max-w-2xl overflow-y-auto rounded-b-none p-6 shadow-2xl outline-none sm:rounded-[28px] sm:p-7"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
@@ -127,7 +143,7 @@ export function ReviewPanel({
               </div>
             </div>
           </div>
-          <button className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 hover:bg-zinc-50" onClick={() => onClose(false)} aria-label="Close">
+          <button className="press flex size-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 hover:bg-zinc-50" onClick={() => close(false)} aria-label="Close">
             <X className="size-4" />
           </button>
         </div>
@@ -182,9 +198,9 @@ export function ReviewPanel({
           <span className="label">How hard was it?</span>
           <div className="mt-2 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {([1, 2, 3, 4] as Grade[]).map((g) => {
-              const disabled = saving || (usedSolution && g > 2)
+              const disabled = (saving && picked !== g) || (usedSolution && g > 2)
               return (
-                <button key={g} disabled={disabled} onClick={() => rate(g)} className={cx('rounded-2xl border p-3 text-left transition disabled:opacity-35', RATING_STYLE[g])}>
+                <button key={g} disabled={disabled} onClick={() => rate(g)} className={cx('press rounded-2xl border p-3 text-left disabled:opacity-35', RATING_STYLE[g], picked === g && 'scale-[0.97] ring-4 ring-brand/20')}>
                   <div className="flex items-baseline justify-between">
                     <span className="text-[15px] font-semibold">{RATING_LABELS[g]}</span>
                     <kbd className="text-[11px] opacity-60">{g}</kbd>

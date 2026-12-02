@@ -1,25 +1,27 @@
 import type { ReactNode } from 'react'
 import type { CardRecord, Question } from '../types'
-import { DifficultyPill, Pill, TrackBadge, questionSubtitle } from './bits'
+import { DifficultyPill, Pill, TrackBadge, cx, questionSubtitle, stagger } from './bits'
 
 export function QuestionRow({
   question,
   card,
   onOpen,
   right,
+  index,
 }: {
+  index?: number
   question: Question
   card?: CardRecord
   onOpen: () => void
   right?: ReactNode
 }) {
   return (
-    <li className="row flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
+    <li className={cx('row flex flex-col gap-3 px-4 py-3.5 transition-colors duration-200 hover:bg-[#eef0f8] sm:flex-row sm:items-center sm:px-5', index != null && index < 14 && 'enter')} style={index != null ? stagger(index) : undefined}>
       <button onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-4 text-left">
         <TrackBadge track={question.track} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
-            <span className="truncate font-medium hover:text-brand">{question.title}</span>
+            <span className="truncate font-medium transition-colors duration-150 hover:text-brand">{question.title}</span>
             <DifficultyPill d={question.difficulty} />
             {question.premium && <Pill tone="violet">Premium</Pill>}
           </span>

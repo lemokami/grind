@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { NavLink, useNavigate } from 'react-router'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { NavLink, useLocation, useNavigate } from 'react-router'
 import { Bell, BookOpen, ChartColumn, ChevronDown, Flame, LayoutGrid, PanelLeft, Search, Settings as SettingsIcon, Zap } from 'lucide-react'
 import type { AppData } from '../hooks/useAppData'
 import { LEVELS, LEVEL_RANK, TRACKS } from '../types'
@@ -14,12 +14,12 @@ function NavItem({ to, icon, label, badge }: { to: string; icon: ReactNode; labe
       to={to}
       end
       className={({ isActive }) =>
-        cx('group flex h-12 items-center gap-3 rounded-2xl px-2.5 text-[15px] font-medium transition', isActive ? 'bg-ink text-white' : 'text-zinc-700 hover:bg-zinc-50')
+        cx('press group flex h-12 items-center gap-3 rounded-2xl px-2.5 text-[15px] font-medium', isActive ? 'bg-ink text-white' : 'text-zinc-700 hover:bg-zinc-50')
       }
     >
       {({ isActive }) => (
         <>
-          <span className={cx('flex size-8 items-center justify-center rounded-lg', isActive ? 'bg-lime text-ink' : 'border border-zinc-200 bg-zinc-50 text-zinc-600')}>{icon}</span>
+          <span className={cx('flex size-8 items-center justify-center rounded-lg transition-colors duration-200', isActive ? 'bg-lime text-ink' : 'border border-zinc-200 bg-zinc-50 text-zinc-600')}>{icon}</span>
           <span className="flex-1">{label}</span>
           {badge ? <span className={cx('rounded-md px-1.5 py-0.5 text-xs font-semibold', isActive ? 'bg-white/15 text-white' : 'bg-zinc-100 text-zinc-700')}>{badge}</span> : null}
         </>
@@ -50,7 +50,7 @@ function Sidebar({ data, dueCount }: { data: AppData; dueCount: number }) {
   }, [questions, cardById, settings.level, settings.tracks])
 
   return (
-    <aside className="panel sticky top-6 hidden h-[calc(100vh-7.5rem)] min-h-[560px] w-[264px] shrink-0 flex-col p-4 lg:flex">
+    <aside style={{ '--i': 1 } as CSSProperties} className="enter panel sticky top-6 hidden h-[calc(100vh-7.5rem)] min-h-[560px] w-[264px] shrink-0 flex-col p-4 lg:flex">
       <div className="flex items-center justify-between px-2.5 pb-3 pt-1">
         <span className="label">Workspace</span>
         <PanelLeft className="size-4 text-zinc-400" />
@@ -68,7 +68,7 @@ function Sidebar({ data, dueCount }: { data: AppData; dueCount: number }) {
       <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">
         {tracks.map((t) => (
           <li key={t.id}>
-            <NavLink to={`/browse?track=${t.id}`} className="flex items-center gap-3 rounded-2xl px-2.5 py-2 hover:bg-zinc-50">
+            <NavLink to={`/browse?track=${t.id}`} className="press flex items-center gap-3 rounded-2xl px-2.5 py-2 hover:bg-zinc-50">
               <span className="flex size-9 items-center justify-center rounded-xl border border-zinc-200 text-[11px] font-semibold">{t.code}</span>
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium">{t.short}</span>
@@ -147,11 +147,16 @@ function Topbar({ data }: { data: AppData }) {
           <Flame className="size-4.5 text-zinc-500" />
           {days}-day streak · {level}
         </span>
-        <button className="relative flex size-14 items-center justify-center rounded-2xl bg-white" onClick={() => navigate('/settings')} aria-label={needsBackup ? 'Backup due: open settings' : 'Notifications'} title={needsBackup ? 'Backup due' : 'No notifications'}>
+        <button className="press relative flex size-14 items-center justify-center rounded-2xl bg-white hover:bg-zinc-50" onClick={() => navigate('/settings')} aria-label={needsBackup ? 'Backup due: open settings' : 'Notifications'} title={needsBackup ? 'Backup due' : 'No notifications'}>
           <Bell className="size-5" />
-          {needsBackup && <span className="absolute right-4 top-3.5 size-2.5 rounded-full bg-red-500 ring-2 ring-white" />}
+          {needsBackup && (
+            <span className="absolute right-4 top-3.5 flex size-2.5">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-red-400 opacity-60 motion-reduce:hidden" />
+              <span className="relative size-2.5 rounded-full bg-red-500 ring-2 ring-white" />
+            </span>
+          )}
         </button>
-        <button className="hidden h-14 items-center gap-3 rounded-2xl bg-white pl-2 pr-4 text-left sm:flex" onClick={() => navigate('/settings')}>
+        <button className="press hidden h-14 items-center gap-3 rounded-2xl bg-white pl-2 pr-4 text-left hover:bg-zinc-50 sm:flex" onClick={() => navigate('/settings')}>
           <span className="flex size-10 items-center justify-center rounded-full bg-lime text-sm font-semibold">{initials}</span>
           <span className="leading-tight">
             <span className="block text-[15px] font-medium">{settings.name.trim() || 'Your profile'}</span>
@@ -176,7 +181,7 @@ function MobileNav() {
   return (
     <nav className="flex gap-1 overflow-x-auto rounded-2xl bg-white p-1.5 lg:hidden">
       {items.map((i) => (
-        <NavLink key={i.to} to={i.to} end className={({ isActive }) => cx('flex-1 whitespace-nowrap rounded-xl px-3 py-2 text-center text-sm font-medium', isActive ? 'bg-ink text-white' : 'text-zinc-600')}>
+        <NavLink key={i.to} to={i.to} end className={({ isActive }) => cx('press flex-1 whitespace-nowrap rounded-xl px-3 py-2 text-center text-sm font-medium', isActive ? 'bg-ink text-white' : 'text-zinc-600')}>
           {i.label}
         </NavLink>
       ))}
@@ -186,13 +191,19 @@ function MobileNav() {
 
 export function Shell({ data, children }: { data: AppData; children: ReactNode }) {
   const due = useMemo(() => buildToday(data.questions, data.cards, data.settings), [data.questions, data.cards, data.settings])
+  const { pathname } = useLocation()
   return (
     <div className="mx-auto max-w-[1560px] space-y-4 p-3 sm:space-y-6 sm:p-6">
-      <Topbar data={data} />
+      <div className="enter">
+        <Topbar data={data} />
+      </div>
       <MobileNav />
       <div className="flex items-start gap-6">
         <Sidebar data={data} dueCount={due.due.length + due.fresh.length} />
-        <main className="min-w-0 flex-1">{children}</main>
+        {/* Re-keyed per route so each page eases in. */}
+        <main key={pathname} className="enter min-w-0 flex-1">
+          {children}
+        </main>
       </div>
     </div>
   )

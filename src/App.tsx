@@ -7,6 +7,7 @@ import { Stats } from './pages/Stats'
 import { SettingsPage } from './pages/Settings'
 import { BackupBanner } from './components/BackupBanner'
 import { Shell } from './components/Shell'
+import { Toaster } from './components/Toast'
 
 function BrowseRoute({ data }: { data: AppData }) {
   // Remount when the query string changes so sidebar links / search reset the filters.
@@ -21,6 +22,7 @@ export default function App() {
 
   return (
     <HashRouter>
+      <Toaster />
       <Shell data={data}>
         <BackupBanner settings={data.settings} hasProgress={data.reviews.length > 0} />
         <Routes>
