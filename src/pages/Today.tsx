@@ -4,7 +4,8 @@ import { format, startOfWeek } from 'date-fns'
 import { ArrowUp, ArrowUpRight, Check, ChevronRight, Clock, Plus, Sparkles } from 'lucide-react'
 import type { AppData } from '../hooks/useAppData'
 import type { CardRecord, Question } from '../types'
-import { LEVEL_RANK, TRACKS } from '../types'
+import { TRACKS } from '../types'
+import { planOf } from '../data/sets'
 import { buildToday, eligibleNew } from '../lib/queue'
 import { reviewsByDay, streak } from '../lib/stats'
 import { addDays, dayKey, daysBetween, endOfToday, startOfDay } from '../lib/dates'
@@ -69,7 +70,8 @@ export function Today({ data }: { data: AppData }) {
   const remaining = queue.due.length + queue.fresh.length
   const doneToday = queue.reviewedToday
   const startedThisWeek = cards.filter((c) => c.introducedAt >= weekStart).length
-  const pool = questions.filter((q) => LEVEL_RANK[q.level] <= LEVEL_RANK[settings.level] && settings.tracks.includes(q.track)).length
+  const plan = planOf(settings)
+  const pool = questions.filter(plan.has).length
   const mastered = cards.filter((c) => currentIntervalDays(c) >= MASTERED_DAYS).length
   const s = streak(byDay)
 
@@ -131,8 +133,8 @@ export function Today({ data }: { data: AppData }) {
   const firstUp = queue.due[0]?.question ?? queue.fresh[0]
 
   // ---- track progress ----
-  const trackRows = TRACKS.filter((t) => settings.tracks.includes(t.id)).map((t) => {
-    const qs = questions.filter((q) => q.track === t.id && LEVEL_RANK[q.level] <= LEVEL_RANK[settings.level])
+  const trackRows = TRACKS.filter((t) => plan.tracks.includes(t.id)).map((t) => {
+    const qs = questions.filter((q) => q.track === t.id && plan.has(q))
     const started = qs.filter((q) => cardById.has(q.id)).length
     const due = queue.due.filter((x) => x.question.track === t.id).length
     return { ...t, total: qs.length, started, due }

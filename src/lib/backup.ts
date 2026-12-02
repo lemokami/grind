@@ -34,7 +34,7 @@ const reviewSchema = z.object({
 const questionSchema = z
   .object({
     id: z.string(),
-    track: z.enum(['dsa', 'frontend', 'javascript', 'sql', 'system-design', 'lld']),
+    track: z.enum(['dsa', 'frontend', 'javascript', 'backend', 'sql', 'system-design', 'lld']),
     title: z.string(),
     level: z.enum(['junior', 'senior', 'staff']),
   })

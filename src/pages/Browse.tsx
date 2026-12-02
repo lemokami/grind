@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Plus, X } from 'lucide-react'
 import type { AppData } from '../hooks/useAppData'
-import { LEVELS, LEVEL_RANK, TRACKS, type Difficulty, type Level, type Track } from '../types'
+import { LEVELS, TRACKS, type Difficulty, type Level, type Track } from '../types'
+import { SETS, SET_BY_ID, planOf } from '../data/sets'
 import { LISTS } from '../data'
 import { addCustomQuestion, deleteCustomQuestion, resetQuestion, setHidden } from '../lib/actions'
 import { ReviewPanel } from '../components/ReviewPanel'
@@ -16,7 +17,7 @@ export function Browse({ data }: { data: AppData }) {
   const { questions, cardById, settings, questionById } = data
   const [params] = useSearchParams()
   const [track, setTrack] = useState<Track | 'all'>(TRACKS.some((t) => t.id === params.get('track')) ? (params.get('track') as Track) : 'all')
-  const [level, setLevel] = useState<Level | 'mine' | 'all'>('mine')
+  const [scope, setScope] = useState<string>(params.get('set') && SET_BY_ID.has(params.get('set')!) ? params.get('set')! : 'plan')
   const [list, setList] = useState<string>(params.get('list') && LISTS[params.get('list')!] ? params.get('list')! : 'all')
   const [status, setStatus] = useState<Status | 'all' | 'hidden'>('all')
   const [query, setQuery] = useState(params.get('q') ?? '')
@@ -28,16 +29,16 @@ export function Browse({ data }: { data: AppData }) {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const maxRank = level === 'mine' ? LEVEL_RANK[settings.level] : level === 'all' ? 99 : null
+    const plan = planOf(settings)
     return questions
       .filter((x) => track === 'all' || x.track === track)
-      .filter((x) => (maxRank != null ? LEVEL_RANK[x.level] <= maxRank : x.level === level))
+      .filter((x) => (scope === 'plan' ? plan.has(x) || cardById.has(x.id) : scope === 'all' ? true : x.set === scope))
       .filter((x) => list === 'all' || x.lists.includes(list))
       .filter((x) => (status === 'hidden' ? hidden.has(x.id) : !hidden.has(x.id) && (status === 'all' || statusOf(cardById.get(x.id)) === status)))
       .filter((x) => !settings.hidePremium || !x.premium || cardById.has(x.id))
       .filter((x) => !q || x.title.toLowerCase().includes(q) || x.tags.some((t) => t.includes(q)))
       .sort((a, b) => TRACKS.findIndex((t) => t.id === a.track) - TRACKS.findIndex((t) => t.id === b.track) || a.order - b.order)
-  }, [questions, track, level, list, status, query, hidden, cardById, settings.level, settings.hidePremium])
+  }, [questions, track, scope, list, status, query, hidden, cardById, settings])
 
   const open = openId ? questionById.get(openId) : undefined
   const today = startOfDay(new Date())
@@ -70,13 +71,17 @@ export function Browse({ data }: { data: AppData }) {
             </option>
           ))}
         </select>
-        <select className="input w-full" value={level} onChange={(e) => setLevel(e.target.value as Level | 'mine' | 'all')} aria-label="Level">
-          <option value="mine">Up to my level ({settings.level})</option>
-          <option value="all">All levels</option>
-          {LEVELS.map((l) => (
-            <option key={l.id} value={l.id}>
-              Only {l.label}
-            </option>
+        <select className="input w-full" value={scope} onChange={(e) => setScope(e.target.value)} aria-label="Question set">
+          <option value="plan">In my plan</option>
+          <option value="all">All questions</option>
+          {TRACKS.map((t) => (
+            <optgroup key={t.id} label={t.label}>
+              {SETS.filter((x) => x.track === t.id).map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.label}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
         <select className="input w-full" value={list} onChange={(e) => setList(e.target.value)} aria-label="List">

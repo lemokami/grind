@@ -1,5 +1,6 @@
 import type { CardRecord, Question, Settings, Track } from '../types'
-import { LEVEL_RANK } from '../types'
+import { TRACKS } from '../types'
+import { planOf } from '../data/sets'
 import { dayKey, endOfToday } from './dates'
 
 export interface TodayQueue {
@@ -12,17 +13,9 @@ export interface TodayQueue {
 /** Questions the user can be given as "new", in curated order per track. */
 export function eligibleNew(questions: Question[], cards: Map<string, CardRecord>, settings: Settings): Question[] {
   const hidden = new Set(settings.hiddenIds)
-  const enabled = new Set(settings.tracks)
-  const maxRank = LEVEL_RANK[settings.level]
+  const plan = planOf(settings)
   return questions
-    .filter(
-      (q) =>
-        enabled.has(q.track) &&
-        !cards.has(q.id) &&
-        !hidden.has(q.id) &&
-        LEVEL_RANK[q.level] <= maxRank &&
-        !(settings.hidePremium && q.premium),
-    )
+    .filter((q) => plan.has(q) && !cards.has(q.id) && !hidden.has(q.id))
     .sort((a, b) => a.order - b.order)
 }
 
@@ -52,14 +45,14 @@ export function buildToday(questions: Question[], cardList: CardRecord[], settin
   const byId = new Map(questions.map((q) => [q.id, q]))
   const cards = new Map(cardList.map((c) => [c.questionId, c]))
   const hidden = new Set(settings.hiddenIds)
-  const enabled = new Set(settings.tracks)
+  const plan = planOf(settings)
   const today = dayKey(now)
   const cutoff = endOfToday(now)
 
   const due = cardList
     .filter((c) => c.due < cutoff && !hidden.has(c.questionId) && dayKey(c.lastReviewedAt) !== today)
     .map((card) => ({ card, question: byId.get(card.questionId)! }))
-    .filter((x) => x.question && enabled.has(x.question.track))
+    .filter((x) => x.question && plan.has(x.question))
     .sort((a, b) => a.card.due.getTime() - b.card.due.getTime())
 
   const newDoneToday = cardList.filter((c) => dayKey(c.introducedAt) === today).length
@@ -74,7 +67,7 @@ export function buildToday(questions: Question[], cardList: CardRecord[], settin
     byTrack.get(q.track)!.push(q)
   }
   const dayIndex = Math.floor(new Date(today).getTime() / 86_400_000)
-  const picks = rotate(byTrack, settings.tracks, settings.newPerDay, dayIndex)
+  const picks = rotate(byTrack, TRACKS.map((t) => t.id), settings.newPerDay, dayIndex)
   let fresh = picks.filter((q) => !startedToday.has(q.id))
   // If something outside today's picks was started (e.g. from Browse), it still counts against the limit.
   fresh = fresh.slice(0, Math.max(0, settings.newPerDay - newDoneToday))

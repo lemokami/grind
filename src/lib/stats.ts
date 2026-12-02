@@ -1,5 +1,5 @@
 import type { CardRecord, Question, ReviewRecord, Settings, Track } from '../types'
-import { LEVEL_RANK } from '../types'
+import { planOf } from '../data/sets'
 import { currentIntervalDays, MASTERED_DAYS } from '../srs/scheduler'
 import { addDays, dayKey, endOfToday, startOfDay } from './dates'
 
@@ -72,8 +72,8 @@ function progressOf(key: string, qs: Question[], cards: Map<string, CardRecord>)
 
 export function trackProgress(questions: Question[], cardList: CardRecord[], settings: Settings): Progress[] {
   const cards = new Map(cardList.map((c) => [c.questionId, c]))
-  const rank = LEVEL_RANK[settings.level]
-  const inScope = questions.filter((q) => LEVEL_RANK[q.level] <= rank || cards.has(q.id))
+  const plan = planOf(settings)
+  const inScope = questions.filter((q) => plan.has(q) || cards.has(q.id))
   const tracks = [...new Set(inScope.map((q) => q.track))] as Track[]
   return tracks.map((t) => progressOf(t, inScope.filter((q) => q.track === t), cards))
 }

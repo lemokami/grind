@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, Minus, Plus, Repeat, Sparkles, Star, Target } from 'lucide-react'
 import { saveSettings, requestPersistentStorage } from '../db/db'
-import { LEVELS, LEVEL_RANK, TRACKS, type Level, type Question, type Settings, type Track } from '../types'
+import { LEVELS, TRACKS, type Level, type Question, type Settings } from '../types'
+import { defaultSets, inPlan, tracksFromSets } from '../data/sets'
+import { SetPicker } from '../components/SetPicker'
 import { buildToday } from '../lib/queue'
 import { Segmented, cx, questionSubtitle, stagger, trackOf } from '../components/bits'
 import { Logo } from '../components/Shell'
 import { Num } from '../components/Num'
 
-const STEPS = ['Welcome', 'Name', 'Level', 'Tracks', 'Pace', 'Ready'] as const
+const STEPS = ['Welcome', 'Name', 'Level', 'What to practise', 'Pace', 'Ready'] as const
 
 function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
@@ -29,20 +31,29 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
   const [dir, setDir] = useState<'forward' | 'back'>('forward')
   const [leaving, setLeaving] = useState(false)
   const [name, setName] = useState(settings.name)
-  const [level, setLevel] = useState<Level>(settings.level)
-  const [tracks, setTracks] = useState<Track[]>(settings.tracks)
+  const [level, setLevelState] = useState<Level>(settings.level)
+  const [sets, setSets] = useState<string[]>(settings.sets ?? defaultSets(settings.level))
+  // Picking a level pre-selects its sets; the next step lets people change any of them.
+  const setLevel = (l: Level) => {
+    setLevelState(l)
+    setSets(defaultSets(l))
+  }
+  const tracks = tracksFromSets(sets)
   const [newPerDay, setNewPerDay] = useState(settings.newPerDay)
   const [backupIntervalDays, setBackupIntervalDays] = useState(settings.backupIntervalDays)
   const [hidePremium, setHidePremium] = useState(settings.hidePremium)
   const nameRef = useRef<HTMLInputElement>(null)
 
-  const inPool = (q: Question, lv: Level = level) => tracks.includes(q.track) && LEVEL_RANK[q.level] <= LEVEL_RANK[lv] && !(hidePremium && q.premium)
-  const pool = questions.filter((q) => inPool(q)).length
-  const draft: Settings = { ...settings, name, level, tracks, newPerDay, backupIntervalDays, hidePremium }
-  const firstPicks = useMemo(() => buildToday(questions, [], draft).fresh, [questions, level, tracks, newPerDay, hidePremium]) // eslint-disable-line react-hooks/exhaustive-deps
+  const countFor = (setIds: string[]) => {
+    const on = new Set(setIds)
+    return questions.filter((q) => !q.custom && inPlan(q, on, { hidePremium })).length
+  }
+  const pool = countFor(sets)
+  const draft: Settings = { ...settings, name, level, sets, tracks, newPerDay, backupIntervalDays, hidePremium }
+  const firstPicks = useMemo(() => buildToday(questions, [], draft).fresh, [questions, level, sets, newPerDay, hidePremium]) // eslint-disable-line react-hooks/exhaustive-deps
   const minutesPerDay = Math.round((newPerDay * TRACKS.filter((t) => tracks.includes(t.id)).reduce((s, t) => s + t.minutes, 0)) / Math.max(1, tracks.length))
 
-  const canContinue = step !== 3 || tracks.length > 0
+  const canContinue = step !== 3 || sets.length > 0
   const last = step === STEPS.length - 1
 
   const go = (to: number) => {
@@ -55,7 +66,7 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
     setLeaving(true)
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     await new Promise((r) => setTimeout(r, reduce ? 0 : 220))
-    await saveSettings({ onboarded: true, name: name.trim(), level, tracks, newPerDay, backupIntervalDays, hidePremium, createdAt: new Date().toISOString() })
+    await saveSettings({ onboarded: true, name: name.trim(), level, sets, tracks, newPerDay, backupIntervalDays, hidePremium, createdAt: new Date().toISOString() })
     requestPersistentStorage()
   }
 
@@ -88,7 +99,6 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const toggle = (t: Track) => setTracks((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : TRACKS.map((x) => x.id).filter((x) => x === t || cur.includes(x))))
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-3 py-6 sm:py-10" style={leaving ? { animation: 'dialog-out 220ms ease-in both' } : undefined}>
@@ -100,7 +110,7 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
           </span>
         </div>
 
-        <div className="enter panel flex min-h-[560px] flex-col overflow-hidden p-6 sm:p-10" style={stagger(1)}>
+        <div className="enter panel flex min-h-[560px] flex-col overflow-x-clip p-6 pb-0 sm:p-10 sm:pb-0" style={stagger(1)}>
           {/* progress */}
           <div className="flex gap-1.5" role="progressbar" aria-label="Setup progress" aria-valuemin={0} aria-valuemax={STEPS.length - 1} aria-valuenow={step} aria-valuetext={`Step ${step} of ${STEPS.length - 1}: ${STEPS[step]}`}>
             {STEPS.slice(1).map((s, i) => (
@@ -154,11 +164,11 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
             {step === 2 && (
               <div>
                 <h2 tabIndex={-1} className="text-[30px] font-semibold tracking-tight text-balance outline-none">Which level are you aiming for?</h2>
-                <p className="mt-2 text-[15px] text-zinc-600">Each level includes everything below it. You can change this later.</p>
+                <p className="mt-2 text-[15px] text-zinc-600">This pre-selects your question sets. You can change any of them on the next step.</p>
                 <div className="mt-7 space-y-3">
                   {LEVELS.map((l, i) => {
                     const active = level === l.id
-                    const n = questions.filter((q) => inPool(q, l.id)).length
+                    const n = countFor(defaultSets(l.id))
                     return (
                       <button key={l.id} onClick={() => setLevel(l.id)} style={stagger(i)} className={cx('enter press flex w-full items-center gap-4 rounded-2xl border p-4 text-left', active ? 'border-ink bg-ink text-white' : 'border-dashed border-zinc-300 hover:bg-zinc-50')}>
                         <span className={cx('flex size-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-200', active ? 'border-lime bg-lime text-ink' : 'border-zinc-300')}>{active && <Check className="size-3.5" />}</span>
@@ -177,31 +187,23 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
             {step === 3 && (
               <div>
                 <div className="flex flex-wrap items-end justify-between gap-3">
-                  <div>
+                  <div className="max-w-lg">
                     <h2 tabIndex={-1} className="text-[30px] font-semibold tracking-tight text-balance outline-none">What do you want to practise?</h2>
-                    <p className="mt-2 text-[15px] text-zinc-600">Pick at least one track.</p>
+                    <p className="mt-2 text-[15px] text-zinc-600">
+                      We pre-selected what fits a {LEVELS.find((l) => l.id === level)?.label.toLowerCase()} engineer. Weaker at frontend or backend? Switch those sets on too.
+                    </p>
                   </div>
-                  <button className="btn btn-sm" onClick={() => setTracks(tracks.length === TRACKS.length ? [] : TRACKS.map((t) => t.id))}>
-                    {tracks.length === TRACKS.length ? 'Clear all' : 'Select all'}
+                  <button className="btn btn-sm" onClick={() => setSets(defaultSets(level))} disabled={sets.join() === defaultSets(level).join()}>
+                    Reset to recommended
                   </button>
                 </div>
-                <div className="mt-7 grid gap-3 sm:grid-cols-2">
-                  {TRACKS.map((t, i) => {
-                    const on = tracks.includes(t.id)
-                    const n = questions.filter((q) => q.track === t.id && LEVEL_RANK[q.level] <= LEVEL_RANK[level] && !(hidePremium && q.premium)).length
-                    return (
-                      <button key={t.id} onClick={() => toggle(t.id)} aria-pressed={on} style={stagger(i)} className={cx('enter press flex items-center gap-3 rounded-2xl border p-3.5 text-left', on ? 'border-ink bg-lime' : 'border-dashed border-zinc-300 hover:bg-zinc-50')}>
-                        <span className={cx('flex size-10 items-center justify-center rounded-xl text-xs font-semibold transition-colors duration-200', on ? 'bg-ink text-lime' : 'border border-zinc-200 bg-white')}>{t.code}</span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block font-semibold">{t.label}</span>
-                          <span className="block text-sm text-zinc-600">{n} questions</span>
-                        </span>
-                        <span className={cx('flex size-6 items-center justify-center rounded-full transition-all duration-200 ease-snappy', on ? 'scale-100 bg-ink text-white' : 'scale-75 border-2 border-zinc-300')}>{on && <Check className="size-3.5" />}</span>
-                      </button>
-                    )
-                  })}
+                <p className="mt-4 text-sm font-medium tabular-nums" aria-live="polite">
+                  <Num value={pool} /> questions in {sets.length} {sets.length === 1 ? 'set' : 'sets'}
+                </p>
+                <div className="mt-4">
+                  <SetPicker questions={questions} level={level} value={sets} onChange={setSets} hidePremium={hidePremium} />
                 </div>
-                {tracks.length === 0 && <p className="enter mt-4 text-sm text-red-600">Choose at least one track to continue.</p>}
+                {sets.length === 0 && <p className="enter mt-4 text-sm text-red-600">Choose at least one set to continue.</p>}
               </div>
             )}
 
@@ -264,7 +266,7 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
                 <div className="mt-6 grid grid-cols-3 gap-3">
                   {[
                     [pool, 'questions in your pool'],
-                    [tracks.length, tracks.length === 1 ? 'track' : 'tracks'],
+                    [sets.length, sets.length === 1 ? 'set' : 'sets'],
                     [newPerDay, 'new a day'],
                   ].map(([v, l], i) => (
                     <div key={String(l)} className="enter dashed p-4" style={stagger(i)}>
@@ -290,7 +292,7 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
             )}
           </div>
 
-          <div className="mt-8 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+          <div className="sticky bottom-0 z-10 -mx-6 mt-8 flex flex-col-reverse gap-2 rounded-b-[28px] border-t border-zinc-100 bg-white/90 px-6 py-4 backdrop-blur-md sm:-mx-10 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-10 sm:py-6">
             {step > 0 ? (
               <button className="btn h-12 w-full px-5 sm:w-auto" onClick={() => go(step - 1)}>
                 <ArrowLeft className="size-4" /> Back

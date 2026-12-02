@@ -16,11 +16,12 @@ when you see it again: hard ones come back soon, easy ones drift out to weeks.
 | DSA | LeetCode: Blind 75, NeetCode 150, good easies, curated mediums and hards | 225 |
 | Frontend / UI | GreatFrontEnd UI coding, FE system design, CSS/HTML quiz, React hooks | 88 |
 | JavaScript | GreatFrontEnd JS functions and JS quiz | 99 |
+| Backend | Hello Interview key technologies + backend patterns, LeetCode concurrency, CodeCrafters build-your-own projects | 37 |
 | SQL | LeetCode Top SQL 50 + DataLemur (free questions) | 104 |
 | System Design (HLD) | Hello Interview core concepts + problem breakdowns | 41 |
 | Low-Level Design | Hello Interview LLD + awesome-low-level-design + 5 of our own concurrency prompts | 43 |
 
-**600 questions in total.** You pick a **level** (**Junior / Senior / Staff**, cumulative) to filter what enters your queue.
+**637 questions in total, in 22 question sets.** Your **level** (**Junior / Senior / Staff**) pre-selects sets; you can switch any set on or off (onboarding step and Settings → Your plan).
 
 All data lives **in the browser** (IndexedDB). There are no accounts and no server. The app reminds you to
 **download a backup** every 3, 5 or 7 days.
@@ -61,20 +62,23 @@ All data lives **in the browser** (IndexedDB). There are no accounts and no serv
 
 ---
 
-## 4. Levels (decided: keep 3)
+## 4. Levels and question sets
 
-Levels are cumulative: Senior includes Junior, and Staff includes everything.
+Questions are grouped into **22 sets** (`src/data/sets.ts`). A level only decides which sets start switched on:
 
-| Track | Junior | Senior adds | Staff adds |
+| Track | Junior | Senior | Staff |
 |---|---|---|---|
-| DSA | Blind 75, good easies | Rest of NeetCode 150, curated mediums | Curated hards |
-| Frontend | GFE 75 UI and quiz, easy UI | Medium UI, FE system design (medium) | Hard UI, FE system design (hard) |
-| JavaScript | GFE 75 JS (easy/medium), easy utils | Medium JS, GFE 75 hard | Hard JS (Promise, Immer, MobX…) |
-| SQL | LeetCode SQL 50, DataLemur easy | SQL 50 hard, DataLemur medium | DataLemur hard |
-| System design | Core concepts, easy breakdowns (Bitly, Dropbox…) | Medium breakdowns (Ticketmaster, WhatsApp…) | Hard breakdowns (Uber, Google Docs, Payments…) |
-| LLD | Parking lot, elevator, LRU, vending machine… | Splitwise, chess, pub/sub, BookMyShow… | Ride sharing, brokerage, concurrency prompts |
+| DSA | Blind 75, good easies | Blind 75, NeetCode 150, curated mediums | Senior + curated hards |
+| Frontend | GFE 75 UI & browser | + more UI coding, FE system design | same as Senior |
+| JavaScript | GFE 75 JavaScript | + more JS utilities, hard JS | same as Senior |
+| Backend | Key technologies, concurrency | + backend patterns | same as Senior |
+| SQL | LeetCode SQL 50 | + DataLemur | same as Senior |
+| System design | Core concepts & starter breakdowns | + all problem breakdowns | same as Senior |
+| LLD | Classic OOD | + bigger designs, concurrent designs | same as Senior |
 
-You can hide any question individually, or add your own questions (custom questions are introduced first).
+**Decided:** levels only change the LeetCode sets between Senior and Staff; every other track is fully on for both. CodeCrafters projects are optional (never pre-selected). Anyone can add or drop sets, e.g. a senior who wants the junior frontend basics. Switching a set off pauses its reviews; progress is kept.
+
+You can also hide any single question, or add your own (custom questions are always in your plan and are introduced first).
 
 ---
 
@@ -146,6 +150,7 @@ Code map: `src/types.ts` · `src/data/` (seeds) · `src/db/db.ts` · `src/srs/sc
 - [x] Deploy: Cloudflare Workers static assets (`grind-reps`, config in `wrangler.jsonc`). Redeploy with `npm run deploy`
 - [x] Earlier Netlify deploy deleted (2026-12-02)
 - [x] Motion pass (Emil Kowalski-style): press feedback on every control, staggered blur-in entrances, page transitions, sliding tab indicator, animated numbers, bottom-sheet review panel on mobile with faster exits, rating toasts, reduced-motion support
+- [x] Question sets + Backend track: 22 sets pre-selected by level, editable in onboarding ("What to practise" step) and Settings; Questions page filters by plan / all / any set; sticky onboarding footer
 - [x] NumberFlow (`@number-flow/react`) for rolling number transitions on dashboard, stats and onboarding
 - [x] Onboarding UX pass: "Use recommended setup" shortcut, single Continue on the name step, labelled + accessible progress, focus moves to each new step, "what happens next" on the last step, recommended pace marked, stacked full-width buttons on phones
 - [x] Layout audit at 375 / 768 / 1024 / 1280 / 1440 / 1920 px: no horizontal overflow or wrapped buttons; question titles wrap instead of truncating; filters on an even grid; stat cards and rating buttons aligned
@@ -176,5 +181,7 @@ Code map: `src/types.ts` · `src/data/` (seeds) · `src/db/db.ts` · `src/srs/sc
 | 2026-12-02 | DSA reviews mean a full re-solve, no "recall only" | User decision |
 | 2026-12-02 | "Used solution" caps the rating at Hard | Keeps the schedule honest |
 | 2026-12-02 | Hash routing + relative base | Deploys to any static host with no config |
+| 2026-12-02 | Level pre-selects question sets; users can change any set; Senior vs Staff differ only in LeetCode sets | User request |
+| 2026-12-02 | Add a Backend track (HI deep dives + patterns, LeetCode concurrency, CodeCrafters) | User request |
 | 2026-12-02 | Redesign to a light dashboard look from a reference screenshot; drop dark mode | User request |
 | 2026-12-02 | Host on Cloudflare Workers static assets (not classic Pages) | User asked for Cloudflare; Workers is Cloudflare's current static-hosting path |

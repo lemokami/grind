@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { NavLink, useLocation, useNavigate } from 'react-router'
 import { Bell, BookOpen, ChartColumn, ChevronDown, Flame, LayoutGrid, PanelLeft, Search, Settings as SettingsIcon, Zap } from 'lucide-react'
 import type { AppData } from '../hooks/useAppData'
-import { LEVELS, LEVEL_RANK, TRACKS } from '../types'
+import { LEVELS, TRACKS } from '../types'
+import { planOf } from '../data/sets'
 import { backupDue } from '../lib/backup'
 import { buildToday } from '../lib/queue'
 import { reviewsByDay, streak } from '../lib/stats'
@@ -42,12 +43,12 @@ export function Logo() {
 function Sidebar({ data, dueCount }: { data: AppData; dueCount: number }) {
   const { settings, questions, cardById } = data
   const tracks = useMemo(() => {
-    const rank = LEVEL_RANK[settings.level]
-    return TRACKS.filter((t) => settings.tracks.includes(t.id)).map((t) => {
-      const qs = questions.filter((q) => q.track === t.id && LEVEL_RANK[q.level] <= rank)
+    const plan = planOf(settings)
+    return TRACKS.filter((t) => plan.tracks.includes(t.id)).map((t) => {
+      const qs = questions.filter((q) => q.track === t.id && plan.has(q))
       return { ...t, total: qs.length, started: qs.filter((q) => cardById.has(q.id)).length }
     })
-  }, [questions, cardById, settings.level, settings.tracks])
+  }, [questions, cardById, settings])
 
   return (
     <aside style={{ '--i': 1 } as CSSProperties} className="enter panel sticky top-6 hidden h-[calc(100vh-7.5rem)] min-h-[560px] w-[264px] shrink-0 flex-col p-4 lg:flex">
@@ -161,7 +162,7 @@ function Topbar({ data }: { data: AppData }) {
           <span className="leading-tight">
             <span className="block text-[15px] font-medium">{settings.name.trim() || 'Your profile'}</span>
             <span className="block text-xs text-zinc-500">
-              {level} · {settings.tracks.length} tracks
+              {level} · {planOf(settings).tracks.length} tracks
             </span>
           </span>
           <ChevronDown className="ml-2 size-4 text-zinc-500" />

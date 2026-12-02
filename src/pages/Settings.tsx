@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { AppData } from '../hooks/useAppData'
 import { saveSettings, requestPersistentStorage } from '../db/db'
-import { LEVELS, TRACKS, type Track } from '../types'
+import { LEVELS } from '../types'
+import { defaultSets, planOf, selectedSets, tracksFromSets } from '../data/sets'
+import { SetPicker } from '../components/SetPicker'
+import { Num } from '../components/Num'
 import { downloadBackup, importBackup, parseBackup, type ImportMode } from '../lib/backup'
 import { wipeEverything } from '../lib/actions'
 import { SEED_VERSION } from '../data'
@@ -27,10 +30,10 @@ export function SettingsPage({ data }: { data: AppData }) {
     navigator.storage?.persisted?.().then(setPersisted).catch(() => setPersisted(false))
   }, [])
 
-  const toggleTrack = (t: Track) => {
-    const next = settings.tracks.includes(t) ? settings.tracks.filter((x) => x !== t) : TRACKS.map((x) => x.id).filter((x) => x === t || settings.tracks.includes(x))
-    if (next.length) saveSettings({ tracks: next })
-  }
+  const currentSets = [...selectedSets(settings)]
+  const saveSets = (next: string[]) => saveSettings({ sets: next, tracks: tracksFromSets(next) })
+  const plan = planOf(settings)
+  const planCount = questions.filter((q) => !q.custom && plan.has(q)).length
 
   const onFile = async (f: File) => {
     try {
@@ -55,27 +58,37 @@ export function SettingsPage({ data }: { data: AppData }) {
         </label>
       </section>
 
-      <Section title="Level">
-        <div className="grid gap-2 sm:grid-cols-3">
+      <Section title="Your plan">
+        <p className="label block">Level preset</p>
+        <div className="mt-2 grid gap-2 sm:grid-cols-3">
           {LEVELS.map((l) => (
-            <button key={l.id} onClick={() => saveSettings({ level: l.id })} className={cx('rounded-2xl border p-4 text-left transition', settings.level === l.id ? 'border-ink bg-ink text-white' : 'border-dashed border-zinc-300 hover:bg-zinc-50')}>
+            <button
+              key={l.id}
+              onClick={() => {
+                if (settings.sets && settings.level !== l.id && !confirm(`Switch to ${l.label}? This resets your question sets to the ${l.label} recommendations.`)) return
+                saveSettings({ level: l.id, sets: defaultSets(l.id), tracks: tracksFromSets(defaultSets(l.id)) })
+              }}
+              className={cx('press rounded-2xl border p-4 text-left', settings.level === l.id ? 'border-ink bg-ink text-white' : 'border-dashed border-zinc-300 hover:bg-zinc-50')}
+            >
               <div className="font-semibold">{l.label}</div>
-              <div className={cx('mt-1 text-xs', settings.level === l.id ? 'text-white/70' : 'text-zinc-500')}>{l.blurb}</div>
+              <div className={cx('mt-1 text-xs text-pretty', settings.level === l.id ? 'text-white/70' : 'text-zinc-500')}>{l.blurb}</div>
             </button>
           ))}
         </div>
-      </Section>
-
-      <Section title="Tracks">
-        <div className="flex flex-wrap gap-2">
-          {TRACKS.map((t) => (
-            <button key={t.id} onClick={() => toggleTrack(t.id)} aria-pressed={settings.tracks.includes(t.id)} className={cx('btn', settings.tracks.includes(t.id) && 'border-lime bg-lime')}>
-              {settings.tracks.includes(t.id) ? '✓ ' : ''}
-              {t.label}
-            </button>
-          ))}
+        <div className="mt-6 flex flex-wrap items-end justify-between gap-3 border-t border-dashed border-zinc-300 pt-6">
+          <div>
+            <p className="font-semibold">Question sets</p>
+            <p className="text-sm text-zinc-500">
+              <Num value={planCount} /> questions in your plan. Switching a set off pauses its reviews; progress is kept.
+            </p>
+          </div>
+          <button className="btn btn-sm" onClick={() => saveSets(defaultSets(settings.level))} disabled={!settings.sets || settings.sets.join() === defaultSets(settings.level).join()}>
+            Reset to recommended
+          </button>
         </div>
-        <p className="mt-2 text-xs text-zinc-500">Turning a track off pauses its reviews too. Progress is kept.</p>
+        <div className="mt-4">
+          <SetPicker questions={questions} level={settings.level} value={currentSets} onChange={(next) => next.length && saveSets(next)} hidePremium={settings.hidePremium} />
+        </div>
       </Section>
 
       <Section title="Daily load">

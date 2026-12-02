@@ -8,6 +8,7 @@ import { backupDue, exportBackup, importBackup, parseBackup } from '../lib/backu
 import { GrindDB, getSettings, saveSettings } from '../db/db'
 import { streak, upcomingLoad } from '../lib/stats'
 import { DEFAULT_SETTINGS, type CardRecord, type Question, type Settings, type Track } from '../types'
+import { SETS, defaultSets, planOf } from '../data/sets'
 import { addDays, dayKey, startOfDay } from '../lib/dates'
 
 const settings: Settings = { ...DEFAULT_SETTINGS, onboarded: true }
@@ -36,7 +37,7 @@ describe('seed data', () => {
   })
   it('every track has junior-level content', () => {
     const tracks = new Set(SEED_QUESTIONS.filter((q) => q.level === 'junior').map((q) => q.track))
-    expect(tracks.size).toBe(6)
+    expect(tracks.size).toBe(7)
   })
 })
 
@@ -85,12 +86,13 @@ describe('scheduler', () => {
   })
 })
 
+const SET_FOR: Partial<Record<Track, string>> = { dsa: 'dsa-blind75', sql: 'sql-50', 'system-design': 'hld-starter' }
 const q = (id: string, track: Track, order: number, extra: Partial<Question> = {}): Question => ({
-  id, track, order, title: id, url: 'https://x', source: 'custom', level: 'junior', lists: [], tags: [], ...extra,
+  id, track, order, title: id, url: 'https://x', source: 'leetcode', level: 'junior', lists: [], tags: [], set: SET_FOR[track], ...extra,
 })
 
 describe('daily queue', () => {
-  const qs = [q('d1', 'dsa', 0), q('d2', 'dsa', 1), q('d3', 'dsa', 2), q('s1', 'sql', 0), q('h1', 'system-design', 0), q('st', 'dsa', 3, { level: 'staff' }), q('p', 'sql', 1, { premium: true })]
+  const qs = [q('d1', 'dsa', 0), q('d2', 'dsa', 1), q('d3', 'dsa', 2), q('s1', 'sql', 0), q('h1', 'system-design', 0), q('st', 'dsa', 3, { level: 'staff', set: 'dsa-hards' }), q('p', 'sql', 1, { premium: true })]
 
   it('rotates new questions across tracks with a global limit', () => {
     const t = buildToday(qs, [], { ...settings, newPerDay: 3, tracks: ['dsa', 'sql', 'system-design'] }, NOW)
@@ -103,7 +105,7 @@ describe('daily queue', () => {
     expect(rotate(byTrack, ['dsa', 'sql'], 4, 0).map((x) => x.id)).toEqual(['d1', 's1', 'd2', 'd3'])
   })
 
-  it('respects level, premium and hidden filters', () => {
+  it('respects selected sets, premium and hidden filters', () => {
     const t = buildToday(qs, [], { ...settings, level: 'junior', newPerDay: 20, hidePremium: true, hiddenIds: ['d2'] }, NOW)
     const ids = t.fresh.map((x) => x.id)
     expect(ids).not.toContain('st')
@@ -187,5 +189,28 @@ describe('stats', () => {
   it('puts overdue cards on today in the upcoming load', async () => {
     const c = { ...(await applyReview(undefined, { questionId: 'a', grade: 3 }, settings, addDays(NOW, -20))).card, due: addDays(startOfDay(NOW), -3) }
     expect(upcomingLoad([c], new Set(), 14, NOW)[0].count).toBe(1)
+  })
+})
+
+describe('question sets', () => {
+  it('puts every seeded question in a known set, and every set has questions', () => {
+    const ids = new Set(SETS.map((x) => x.id))
+    for (const qq of SEED_QUESTIONS) expect(ids.has(qq.set!), qq.id).toBe(true)
+    for (const set of SETS) expect(SEED_QUESTIONS.some((qq) => qq.set === set.id), set.id).toBe(true)
+  })
+  it('senior and staff differ only in LeetCode sets', () => {
+    const senior = new Set(defaultSets('senior'))
+    const staff = new Set(defaultSets('staff'))
+    const diff = [...staff].filter((x) => !senior.has(x)).concat([...senior].filter((x) => !staff.has(x)))
+    expect(diff.length).toBeGreaterThan(0)
+    for (const id of diff) expect(id.startsWith('dsa-'), id).toBe(true)
+  })
+  it('juniors get every track, including backend', () => {
+    expect(planOf({ ...settings, level: 'junior', sets: null }).tracks).toEqual(['dsa', 'frontend', 'javascript', 'backend', 'sql', 'system-design', 'lld'])
+  })
+  it('custom picks override the level defaults', () => {
+    const p = planOf({ ...settings, level: 'senior', sets: ['fe-core'] })
+    expect(p.tracks).toEqual(['frontend'])
+    expect(p.has(SEED_QUESTIONS.find((x) => x.set === 'dsa-blind75')!)).toBe(false)
   })
 })
