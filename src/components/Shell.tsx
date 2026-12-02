@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
-import { BookOpen, ChartColumn, ChevronDown, Flame, LayoutGrid, PanelLeft, Search, Settings as SettingsIcon, Zap } from 'lucide-react'
+import { ArrowUpRight, BookOpen, ChartColumn, ChevronDown, Flame, LayoutGrid, PanelLeft, Search, Settings as SettingsIcon, Zap } from 'lucide-react'
 import type { AppData } from '../hooks/useAppData'
 import { LEVELS, TRACKS } from '../types'
 import { planOf } from '../data/sets'
@@ -8,6 +8,7 @@ import { buildToday } from '../lib/queue'
 import { reviewsByDay, streak } from '../lib/stats'
 import { cx } from './bits'
 import { NotificationsMenu, ReviewHost, TimerPill } from './TopbarExtras'
+import { GitHubIcon, REPO_URL } from './Credit'
 
 function NavItem({ to, icon, label, badge }: { to: string; icon: ReactNode; label: string; badge?: number }) {
   return (
@@ -81,7 +82,22 @@ function Sidebar({ data, dueCount }: { data: AppData; dueCount: number }) {
           </li>
         ))}
       </ul>
-      <div className="pt-3">
+      <a
+        href={REPO_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="press group mt-3 flex items-center gap-3 rounded-2xl border border-dashed border-zinc-300 p-3 hover:border-ink hover:bg-zinc-50"
+      >
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-ink text-white">
+          <GitHubIcon className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="block text-sm font-semibold">Contribute</span>
+          <span className="block truncate text-xs text-zinc-500">Open source on GitHub</span>
+        </span>
+        <ArrowUpRight className="size-4 text-zinc-400 transition-transform duration-200 ease-snappy group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink" />
+      </a>
+      <div className="pt-2">
         <NavItem to="/settings" icon={<SettingsIcon className="size-4" />} label="Settings" />
       </div>
     </aside>

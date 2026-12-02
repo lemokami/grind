@@ -1,0 +1,37 @@
+name: Suggest a question or list
+description: Suggest a question, a whole list, or a new source to add to Grind
+title: "[Question] "
+labels: ["question-suggestion"]
+body:
+  - type: input
+    id: title
+    attributes:
+      label: Question or list name
+      placeholder: e.g. "LRU Cache" or "Grind 169"
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Link
+      description: A link to the question on its site. Please don't paste the problem text.
+      placeholder: https://leetcode.com/problems/lru-cache/
+    validations:
+      required: true
+  - type: dropdown
+    id: track
+    attributes:
+      label: Track
+      options: [DSA, Frontend / UI, JavaScript, Backend, SQL, System Design, Low-Level Design, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: level
+    attributes:
+      label: Who should get it by default?
+      options: [Everyone (Junior and up), Senior and Staff, Staff only, Optional (nobody by default)]
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it worth practising?
+      placeholder: Asked a lot at…, teaches the … pattern, etc.

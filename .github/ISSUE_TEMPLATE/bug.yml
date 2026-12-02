@@ -1,0 +1,22 @@
+name: Bug or broken link
+description: Something doesn't work, looks wrong, or a question link is broken
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      placeholder: Steps to reproduce, what you expected, what you saw.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Page or question
+      placeholder: e.g. Today, Questions, "Two Sum"
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: e.g. Chrome 140 on macOS, Safari on iPhone

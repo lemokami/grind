@@ -4,6 +4,7 @@ import { Plus, X } from 'lucide-react'
 import type { AppData } from '../hooks/useAppData'
 import { LEVELS, TRACKS, type Difficulty, type Level, type Question, type Track } from '../types'
 import { SETS, SET_BY_ID, planOf } from '../data/sets'
+import { SUGGEST_URL } from '../components/Credit'
 import { LISTS, SOURCE_LABELS } from '../data'
 import { addCustomQuestion, deleteCustomQuestion, resetQuestion, setHidden } from '../lib/actions'
 import { ReviewPanel } from '../components/ReviewPanel'
@@ -118,7 +119,13 @@ export function Browse({ data }: { data: AppData }) {
       </div>
 
       {filtered.length === 0 ? (
-        <Empty title="No questions match these filters" />
+        <Empty title="No questions match these filters">
+          Missing a question you want to practise? Add your own above, or{' '}
+          <a className="underline underline-offset-2" href={SUGGEST_URL} target="_blank" rel="noopener noreferrer">
+            suggest it for everyone
+          </a>
+          .
+        </Empty>
       ) : (
         <ul className="space-y-2.5">
           {filtered.slice(0, limit).map((q, i) => {

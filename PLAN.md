@@ -152,6 +152,8 @@ Code map: `src/types.ts` · `src/data/` (seeds) · `src/db/db.ts` · `src/srs/sc
 - [x] Deploy: Cloudflare Workers static assets (`grind-reps`, config in `wrangler.jsonc`), custom domain grind.jess.win. Redeploy with `npm run deploy`
 - [x] Pinned top bar and sidebar: only page content scrolls
 - [x] Public repo on GitHub (lemokami/grind); commits use the GitHub noreply email
+- [x] Contribute links (sidebar, Settings, onboarding, empty search), CONTRIBUTING.md, issue + PR templates
+- [x] Share metadata: Open Graph + Twitter card image (`npm run og` renders `public/og.png` with satori + resvg), app icons, web manifest, canonical, JSON-LD, robots.txt, sitemap.xml
 - [x] Earlier Netlify deploy deleted (2026-12-02)
 - [x] Motion pass (Emil Kowalski-style): press feedback on every control, staggered blur-in entrances, page transitions, sliding tab indicator, animated numbers, bottom-sheet review panel on mobile with faster exits, rating toasts, reduced-motion support
 - [x] Question sets + Backend track: 22 sets pre-selected by level, editable in onboarding ("What to practise" step) and Settings; Questions page filters by plan / all / any set; sticky onboarding footer

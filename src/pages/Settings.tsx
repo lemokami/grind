@@ -4,7 +4,7 @@ import { saveSettings, requestPersistentStorage } from '../db/db'
 import { LEVELS } from '../types'
 import { defaultSets, planOf, selectedSets, tracksFromSets } from '../data/sets'
 import { SetPicker } from '../components/SetPicker'
-import { DesignCredit } from '../components/Credit'
+import { ContributeLinks, DesignCredit } from '../components/Credit'
 import { Num } from '../components/Num'
 import { downloadBackup, importBackup, parseBackup, type ImportMode } from '../lib/backup'
 import { wipeEverything } from '../lib/actions'
@@ -175,6 +175,7 @@ export function SettingsPage({ data }: { data: AppData }) {
         </button>
       </Section>
 
+      <ContributeLinks className="text-xs text-zinc-500" />
       <DesignCredit className="text-xs text-zinc-500" />
       <p className="text-xs text-zinc-500">
         Question bank v{SEED_VERSION} · {questions.length} questions. Grind stores titles and links only; problem statements live on LeetCode, GreatFrontEnd, Hello Interview and DataLemur.
