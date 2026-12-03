@@ -16,8 +16,9 @@ export interface TodayQueue {
 /**
  * Questions the user can be given as "new": in the plan, not started, not hidden or skipped.
  * Tracks you moved later on the Plan timeline give nothing until that day (unless
- * `includeUpcoming`). Within a track: your own questions, then sets in order (target
- * companies first), then target-company frequency, then curated order.
+ * `includeUpcoming`). Within a track: your own questions, then target-company questions
+ * (most asked first), then each set in order; hard ones wait until the easier ones in their
+ * group are started.
  */
 export function eligibleNew(questions: Question[], cards: Map<string, CardRecord>, settings: Settings, now = new Date(), { includeUpcoming = false } = {}): Question[] {
   const hidden = new Set(settings.hiddenIds)
@@ -28,12 +29,15 @@ export function eligibleNew(questions: Question[], cards: Map<string, CardRecord
   const opens = trackOpens(buildPlan(questions, cards, settings, now))
   const opensAt = (q: Question) => opens.get(q.track)?.getTime() ?? todayStart
   const ranks = setRanks(settings)
-  // A question in the plan only because a target company asks it ranks with the company sets (first).
-  const rank = (q: Question) => (q.custom || !q.set ? -1 : (ranks.get(q.set) ?? 0))
   const companies = settings.companies ?? []
+  // Groups, worked through in order: your own questions, then anything a target company asks
+  // (whatever set it's in), then each set in turn.
+  const group = (q: Question) => (q.custom || !q.set ? -2 : companyScore(q, companies) > 0 ? -1 : (ranks.get(q.set) ?? 0))
+  // Within a group, easy and medium come before hard, so you warm up on the pattern first.
+  const hard = (q: Question) => (q.difficulty === 'hard' ? 1 : 0)
   return questions
     .filter((q) => plan.has(q) && !cards.has(q.id) && !hidden.has(q.id) && !((snoozed[q.id] ?? '') > today) && (includeUpcoming || opensAt(q) <= todayStart))
-    .sort((a, b) => opensAt(a) - opensAt(b) || rank(a) - rank(b) || companyScore(b, companies) - companyScore(a, companies) || a.order - b.order)
+    .sort((a, b) => opensAt(a) - opensAt(b) || group(a) - group(b) || hard(a) - hard(b) || companyScore(b, companies) - companyScore(a, companies) || a.order - b.order)
 }
 
 /** Round-robin across enabled tracks; the starting track rotates daily so no track always goes first. */

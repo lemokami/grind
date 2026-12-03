@@ -389,6 +389,28 @@ describe('goal, plan timeline and skipping', () => {
     expect(tomorrow.map((q) => q.id)).toContain(skipped.id)
   })
 
+  it('starts each list with easy and medium questions, hard ones later', async () => {
+    const { eligibleNew } = await import('../lib/queue')
+    const dsa = eligibleNew(SEED_QUESTIONS, new Map(), base, NOW).filter((q) => q.track === 'dsa')
+    const b75 = dsa.filter((q) => q.set === 'dsa-blind75')
+    const firstHard = b75.findIndex((q) => q.difficulty === 'hard')
+    expect(firstHard).toBeGreaterThan(0)
+    expect(b75.slice(firstHard).every((q) => q.difficulty === 'hard')).toBe(true)
+    // Blind 75 still comes before NeetCode 150, hards included.
+    expect(dsa.findIndex((q) => q.set === 'dsa-neetcode')).toBeGreaterThan(dsa.lastIndexOf(b75[b75.length - 1]))
+  })
+
+  it('puts target-company questions first, whatever set they are in', async () => {
+    const { eligibleNew } = await import('../lib/queue')
+    const { companyScore } = await import('../data/companies')
+    const s = { ...base, companies: ['google'] }
+    const dsa = eligibleNew(SEED_QUESTIONS, new Map(), s, NOW).filter((q) => q.track === 'dsa')
+    const asked = dsa.filter((q) => companyScore(q, ['google']) > 0).length
+    expect(asked).toBeGreaterThan(0)
+    expect(dsa.slice(0, asked).every((q) => companyScore(q, ['google']) > 0)).toBe(true)
+    expect(dsa[0].difficulty).not.toBe('hard')
+  })
+
   it('never leaves a day empty while the week still has questions left', () => {
     // Joined on a Thursday with 5 DSA a week: the evenly spread days skip Thursday.
     const thu = new Date('2026-12-03T18:00:00')
