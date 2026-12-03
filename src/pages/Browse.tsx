@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Plus, X } from 'lucide-react'
 import type { AppData } from '../hooks/useAppData'
-import { LEVELS, TRACKS, type Difficulty, type Level, type Question, type Track } from '../types'
+import { LEVELS, TRACKS, type Difficulty, type Level, type Track } from '../types'
 import { SETS, SET_BY_ID, planOf } from '../data/sets'
 import { SUGGEST_URL } from '../components/Credit'
 import { COMPANIES, COMPANY_BY_ID } from '../data/companies'
-import { LISTS, SOURCE_LABELS } from '../data'
+import { LISTS } from '../data'
+import { matches, termsOf } from '../lib/search'
 import { addCustomQuestion, deleteCustomQuestion, resetQuestion, setHidden } from '../lib/actions'
 import { ReviewPanel } from '../components/ReviewPanel'
 import { QuestionRow } from '../components/QuestionRow'
@@ -15,27 +16,12 @@ import { formatInterval, daysBetween, startOfDay } from '../lib/dates'
 
 const PAGE = 60
 
-const searchCache = new WeakMap<Question, string>()
-/** Everything a question can be found by: title, track, source, lists, set, tags, difficulty. */
-function searchText(q: Question) {
-  let t = searchCache.get(q)
-  if (!t) {
-    const track = TRACKS.find((x) => x.id === q.track)
-    t = [q.title, track?.label, track?.code, SOURCE_LABELS[q.source], ...q.lists.map((l) => LISTS[l] ?? l), q.set && SET_BY_ID.get(q.set)?.label, ...q.tags.map((x) => x.replace(/-/g, ' ')), q.difficulty, q.premium && 'premium', q.prompt]
-      .filter(Boolean)
-      .join(' · ')
-      .toLowerCase()
-    searchCache.set(q, t)
-  }
-  return t
-}
-
 export function Browse({ data }: { data: AppData }) {
   const { questions, cardById, settings, questionById } = data
   const [params] = useSearchParams()
   const [track, setTrack] = useState<Track | 'all'>(TRACKS.some((t) => t.id === params.get('track')) ? (params.get('track') as Track) : 'all')
-  // A search from the top bar looks through everything, not just your plan.
-  const [scope, setScope] = useState<string>(params.get('set') && SET_BY_ID.has(params.get('set')!) ? params.get('set')! : params.get('q') ? 'all' : 'plan')
+  // A search from the top bar, or a company link, looks through everything, not just your plan.
+  const [scope, setScope] = useState<string>(params.get('set') && SET_BY_ID.has(params.get('set')!) ? params.get('set')! : params.get('q') || params.get('company') ? 'all' : 'plan')
   const [list, setList] = useState<string>(params.get('list') && LISTS[params.get('list')!] ? params.get('list')! : 'all')
   const [status, setStatus] = useState<Status | 'all' | 'hidden'>('all')
   const [company, setCompany] = useState<string>(COMPANY_BY_ID.has(params.get('company') ?? '') ? params.get('company')! : 'all')
@@ -47,7 +33,7 @@ export function Browse({ data }: { data: AppData }) {
   const hidden = useMemo(() => new Set(settings.hiddenIds), [settings.hiddenIds])
 
   const filtered = useMemo(() => {
-    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    const terms = termsOf(query)
     const plan = planOf(settings)
     return questions
       .filter((x) => track === 'all' || x.track === track)
@@ -56,7 +42,7 @@ export function Browse({ data }: { data: AppData }) {
       .filter((x) => company === 'all' || x.companies?.[company] != null)
       .filter((x) => (status === 'hidden' ? hidden.has(x.id) : !hidden.has(x.id) && (status === 'all' || statusOf(cardById.get(x.id)) === status)))
       .filter((x) => !settings.hidePremium || !x.premium || cardById.has(x.id))
-      .filter((x) => !terms.length || terms.every((t) => searchText(x).includes(t)))
+      .filter((x) => !terms.length || matches(x, terms))
       .sort((a, b) => (company !== 'all' ? (b.companies?.[company] ?? 0) - (a.companies?.[company] ?? 0) : 0) || TRACKS.findIndex((t) => t.id === a.track) - TRACKS.findIndex((t) => t.id === b.track) || a.order - b.order)
   }, [questions, track, scope, list, company, status, query, hidden, cardById, settings])
 

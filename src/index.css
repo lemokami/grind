@@ -25,6 +25,26 @@ body {
   @apply bg-canvas font-sans text-ink antialiased;
 }
 
+/* Tailwind v4 leaves buttons with the default arrow; anything clickable gets a pointer. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="option"],
+  [role="menuitem"],
+  [role="tab"],
+  a[href],
+  summary,
+  select:not(:disabled),
+  label:has(input[type="checkbox"]:not(:disabled)),
+  label:has(input[type="radio"]:not(:disabled)),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="range"]:not(:disabled),
+  input[type="file"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
 /* ---------- surfaces & controls ---------- */
 
 @utility panel {
@@ -154,6 +174,12 @@ body {
     transform: scale(1.06);
   }
 }
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
 @keyframes dot-in {
   from {
     transform: scale(0);
@@ -179,6 +205,10 @@ body {
 @utility num-in {
   display: inline-block;
   animation: num-in 380ms var(--ease-snappy) both;
+}
+@utility pop-in {
+  transform-origin: top;
+  animation: pop-in 180ms var(--ease-snappy) both;
 }
 @utility dot-in {
   animation: dot-in 320ms var(--ease-snappy) both;

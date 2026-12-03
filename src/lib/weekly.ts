@@ -1,4 +1,4 @@
-import { startOfWeek } from 'date-fns'
+import { startOfDay, startOfWeek } from 'date-fns'
 import type { Level, Settings, Track } from '../types'
 import { TRACKS } from '../types'
 
@@ -49,6 +49,24 @@ export function dueByDay(perWeek: number, dayIdx: number, phase = 0) {
   let n = 0
   for (let k = 0; k < perWeek; k++) if (slotDay(k, perWeek, phase) <= dayIdx) n++
   return n
+}
+
+/** Day of this week you joined (0 if you joined before this week). The first week only counts from then. */
+export function joinedDayIndex(settings: Pick<Settings, 'createdAt'>, now: Date) {
+  const weekStart = weekStartOf(now)
+  const joined = settings.createdAt ? startOfDay(new Date(settings.createdAt)) : weekStart
+  return joined > weekStart ? Math.min(weekDayIndex(now), weekDayIndex(joined)) : 0
+}
+
+/** A track's share of the week from the day you joined up to the end of `dayIdx`. */
+export function owedBy(perWeek: number, phase: number, joinedIdx: number, dayIdx: number) {
+  return dueByDay(perWeek, dayIdx, phase) - (joinedIdx > 0 ? dueByDay(perWeek, joinedIdx - 1, phase) : 0)
+}
+
+/** What's actually on for this whole week, per track (smaller in the week you joined). */
+export function thisWeekTargets(weekly: WeeklyTargets, settings: Pick<Settings, 'createdAt'>, now: Date): WeeklyTargets {
+  const j = joinedDayIndex(settings, now)
+  return Object.fromEntries(TRACKS.map((t) => [t.id, owedBy(weekly[t.id] ?? 0, TRACK_PHASE[t.id], j, 6)])) as WeeklyTargets
 }
 
 /** Never pile up more than this many new questions for one track on one day (catch-up after missed days). */

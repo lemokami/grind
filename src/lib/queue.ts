@@ -3,7 +3,7 @@ import { TRACKS } from '../types'
 import { planOf } from '../data/sets'
 import { companyScore } from '../data/companies'
 import { addDays, dayKey, endOfToday, startOfDay } from './dates'
-import { TRACK_PHASE, dailyCap, dueByDay, weekDayIndex, weekStartOf, weeklyOf } from './weekly'
+import { TRACK_PHASE, dailyCap, joinedDayIndex, owedBy, weekDayIndex, weekStartOf, weeklyOf } from './weekly'
 
 export interface TodayQueue {
   due: { question: Question; card: CardRecord }[]
@@ -66,8 +66,7 @@ export function buildToday(questions: Question[], cardList: CardRecord[], settin
   const weekly = weeklyOf(settings, plan.tracks)
   const weekStart = weekStartOf(now)
   const dayIdx = weekDayIndex(now)
-  const joined = settings.createdAt ? startOfDay(new Date(settings.createdAt)) : weekStart
-  const joinedIdx = joined > weekStart ? Math.min(dayIdx, weekDayIndex(joined)) : 0
+  const joinedIdx = joinedDayIndex(settings, now)
   const startedToday = new Set(counted.filter((c) => dayKey(c.introducedAt) === today).map((c) => c.questionId))
   const startedTodayByTrack = new Map<Track, number>()
   const beforeTodayByTrack = new Map<Track, number>()
@@ -90,8 +89,7 @@ export function buildToday(questions: Question[], cardList: CardRecord[], settin
   const leftByTrack = new Map<Track, number>()
   for (const t of TRACKS) {
     // In the week you joined, only count from the day you started.
-    const phase = TRACK_PHASE[t.id]
-    const owed = dueByDay(weekly[t.id], dayIdx, phase) - (joinedIdx > 0 ? dueByDay(weekly[t.id], joinedIdx - 1, phase) : 0)
+    const owed = owedBy(weekly[t.id], TRACK_PHASE[t.id], joinedIdx, dayIdx)
     const want = Math.min(dailyCap(weekly[t.id]), Math.max(0, owed - (beforeTodayByTrack.get(t.id) ?? 0)))
     if (!want) continue
     perTrack.push((byTrack.get(t.id) ?? []).slice(0, want))

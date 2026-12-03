@@ -8,7 +8,7 @@ import { TRACKS } from '../types'
 import { planOf } from '../data/sets'
 import { buildToday, eligibleNew, projectWeek } from '../lib/queue'
 import { hasTimer } from '../lib/timer'
-import { weeklyOf, weeklyTotal } from '../lib/weekly'
+import { thisWeekTargets, weeklyOf, weeklyTotal } from '../lib/weekly'
 import { reviewsByDay, streak } from '../lib/stats'
 import { addDays, dayKey, daysBetween, startOfDay } from '../lib/dates'
 import { downloadBackup } from '../lib/backup'
@@ -82,7 +82,8 @@ export function Today({ data }: { data: AppData }) {
   const remaining = queue.due.length + queue.fresh.length
   const doneToday = queue.reviewedToday
   const startedThisWeek = cards.filter((c) => c.introducedAt >= weekStart && !c.known).length
-  const weekly = weeklyOf(settings, planOf(settings).tracks)
+  // Counted from the day you joined, so a midweek start isn't measured against a full week.
+  const weekly = thisWeekTargets(weeklyOf(settings, planOf(settings).tracks), settings, now)
   const weekTarget = weeklyTotal(weekly)
   const doneThisWeekByTrack = new Map<string, number>()
   for (const c of cards) {
@@ -198,7 +199,7 @@ export function Today({ data }: { data: AppData }) {
               </div>
             </div>
             <StatCard
-              title="Due today"
+              title="Today"
               value={remaining}
               unit={`${doneToday} done`}
               dots={<Dots filled={Math.min(doneToday, 8)} total={Math.min(8, doneToday + remaining) || 1} color="bg-brand" empty="bg-brand-soft" size="size-2" />}
@@ -208,7 +209,9 @@ export function Today({ data }: { data: AppData }) {
                     <Check className="size-3" /> All done today
                   </Pill>
                 ) : (
-                  <Pill tone="violet">{remaining} left to go</Pill>
+                  <Pill tone="violet">
+                    {queue.due.length} {queue.due.length === 1 ? 'review' : 'reviews'} · {queue.fresh.length} new
+                  </Pill>
                 )
               }
             />

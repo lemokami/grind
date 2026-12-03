@@ -309,3 +309,24 @@ describe('weekly spread', () => {
     }
   })
 })
+
+describe('search and week targets', () => {
+  it('ranks title matches first and finds questions by company', async () => {
+    const { searchQuestions } = await import('../lib/search')
+    const { withCompanies } = await import('../data/companies')
+    const qs = withCompanies(SEED_QUESTIONS)
+    expect(searchQuestions(qs, 'two sum').results[0].title).toBe('Two Sum')
+    expect(searchQuestions(qs, 'google').total).toBeGreaterThan(10)
+    expect(searchQuestions(qs, 'fdsalkjf').total).toBe(0)
+    expect(searchQuestions(qs, '   ').results).toHaveLength(0)
+  })
+  it('counts the first week from the day you joined', async () => {
+    const { thisWeekTargets, weeklyTotal, WEEKLY_DEFAULTS } = await import('../lib/weekly')
+    const thu = new Date('2026-12-03T10:00:00')
+    const full = weeklyTotal(thisWeekTargets(WEEKLY_DEFAULTS.senior, { createdAt: '2026-01-01T00:00:00Z' }, thu))
+    const joinedThu = weeklyTotal(thisWeekTargets(WEEKLY_DEFAULTS.senior, { createdAt: thu.toISOString() }, thu))
+    expect(full).toBe(weeklyTotal(WEEKLY_DEFAULTS.senior))
+    expect(joinedThu).toBeLessThan(full)
+    expect(joinedThu).toBeGreaterThan(0)
+  })
+})

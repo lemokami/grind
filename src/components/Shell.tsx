@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
-import { ArrowUpRight, BookOpen, ChartColumn, ChevronDown, Flame, LayoutGrid, PanelLeft, Search, Settings as SettingsIcon, Zap } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Building2, ChartColumn, ChevronDown, Flame, LayoutGrid, PanelLeft, Search, Settings as SettingsIcon, Zap } from 'lucide-react'
 import type { AppData } from '../hooks/useAppData'
 import { LEVELS, TRACKS } from '../types'
 import { planOf } from '../data/sets'
 import { buildToday } from '../lib/queue'
 import { reviewsByDay, streak } from '../lib/stats'
-import { cx } from './bits'
+import { DifficultyPill, StatusPill, TrackBadge, cx, questionSubtitle } from './bits'
+import { SourceIcon } from './SourceIcon'
+import { searchQuestions } from '../lib/search'
+import { openReview } from '../lib/reviewHost'
 import { NotificationsMenu, ReviewHost, TimerPill } from './TopbarExtras'
 import { GitHubIcon, REPO_URL } from './Credit'
 
@@ -60,6 +63,7 @@ function Sidebar({ data, dueCount }: { data: AppData; dueCount: number }) {
       <nav className="space-y-1.5">
         <NavItem to="/" icon={<LayoutGrid className="size-4" />} label="Today" badge={dueCount} />
         <NavItem to="/browse" icon={<BookOpen className="size-4" />} label="Questions" />
+        <NavItem to="/companies" icon={<Building2 className="size-4" />} label="Companies" />
         <NavItem to="/stats" icon={<ChartColumn className="size-4" />} label="Stats" />
       </nav>
       <div className="mx-2.5 my-5 border-t border-dashed border-zinc-300" />
@@ -104,33 +108,141 @@ function Sidebar({ data, dueCount }: { data: AppData; dueCount: number }) {
   )
 }
 
-function SearchBox() {
+function SearchBox({ data }: { data: AppData }) {
   const navigate = useNavigate()
   const ref = useRef<HTMLInputElement>(null)
   const [q, setQ] = useState('')
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const visible = useMemo(() => (data.settings.hidePremium ? data.questions.filter((x) => !x.premium || data.cardById.has(x.id)) : data.questions), [data.questions, data.cardById, data.settings.hidePremium])
+  const { results, total } = useMemo(() => searchQuestions(visible, q), [visible, q])
+  const showAll = q.trim().length > 0
+  // Rows: each result, then "See all results".
+  const count = results.length + (showAll ? 1 : 0)
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         ref.current?.focus()
+        ref.current?.select()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+
+  const close = () => {
+    setOpen(false)
+    ref.current?.blur()
+  }
+  const seeAll = () => {
+    navigate(`/browse?q=${encodeURIComponent(q.trim())}`)
+    close()
+  }
+  const pick = (i: number) => {
+    const hit = results[i]
+    if (hit) {
+      openReview(hit.id)
+      close()
+    } else if (showAll) seeAll()
+  }
+
   return (
     <form
-      className="hidden h-14 min-w-0 flex-1 items-center gap-3 rounded-2xl bg-white px-4 sm:flex md:max-w-[450px]"
+      className="relative hidden h-14 min-w-0 flex-1 items-center gap-3 rounded-2xl bg-white px-4 sm:flex md:max-w-[450px]"
       onSubmit={(e) => {
         e.preventDefault()
-        navigate(`/browse?q=${encodeURIComponent(q.trim())}`)
-        ref.current?.blur()
+        if (showAll) pick(active)
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false)
       }}
       role="search"
     >
       <Search className="size-5 shrink-0 text-zinc-400" />
-      <input ref={ref} autoComplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search questions, tracks, patterns" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-zinc-400" aria-label="Search questions" />
+      <input
+        ref={ref}
+        autoComplete="off"
+        data-1p-ignore
+        data-lpignore="true"
+        data-form-type="other"
+        value={q}
+        onChange={(e) => {
+          setQ(e.target.value)
+          setActive(0)
+          setOpen(true)
+        }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' && count) {
+            e.preventDefault()
+            setOpen(true)
+            setActive((a) => (a + 1) % count)
+          } else if (e.key === 'ArrowUp' && count) {
+            e.preventDefault()
+            setActive((a) => (a - 1 + count) % count)
+          } else if (e.key === 'Escape') {
+            if (q) setQ('')
+            else close()
+          }
+        }}
+        placeholder="Search questions, companies, patterns"
+        className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-zinc-400"
+        aria-label="Search questions"
+        role="combobox"
+        aria-expanded={open && showAll}
+        aria-controls="search-results"
+        aria-activedescendant={open && showAll ? `search-opt-${active}` : undefined}
+      />
       <kbd className="hidden rounded-md bg-zinc-100 px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 sm:block">⌘K</kbd>
+      {open && showAll && (
+        <div id="search-results" role="listbox" className="pop-in absolute inset-x-0 top-[calc(100%+8px)] z-40 overflow-hidden rounded-2xl bg-white p-2 shadow-[0_12px_40px_-12px_rgba(11,11,15,0.25)] ring-1 ring-zinc-200">
+          {results.length === 0 ? (
+            <p className="px-3 py-4 text-sm text-zinc-500">
+              No questions match “{q.trim()}”. Try a title, pattern, company or track.
+            </p>
+          ) : (
+            <ul>
+              {results.map((x, i) => (
+                <li key={x.id}>
+                  <button
+                    type="button"
+                    id={`search-opt-${i}`}
+                    role="option"
+                    aria-selected={active === i}
+                    onMouseEnter={() => setActive(i)}
+                    onClick={() => pick(i)}
+                    className={cx('flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left', active === i && 'bg-[#f5f6fb]')}
+                  >
+                    <TrackBadge track={x.track} className="size-9 text-[11px]" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{x.title}</span>
+                      <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-zinc-500">
+                        <SourceIcon source={x.source} size={12} />
+                        <span className="truncate">{questionSubtitle(x)}</span>
+                      </span>
+                    </span>
+                    {data.cardById.has(x.id) ? <StatusPill card={data.cardById.get(x.id)} /> : <DifficultyPill d={x.difficulty} />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <button
+            type="button"
+            id={`search-opt-${results.length}`}
+            role="option"
+            aria-selected={active === results.length}
+            onMouseEnter={() => setActive(results.length)}
+            onClick={seeAll}
+            className={cx('mt-1 flex w-full items-center justify-between rounded-xl border-t border-dashed border-zinc-200 px-2.5 py-2.5 text-left text-sm font-medium', active === results.length && 'bg-[#f5f6fb]')}
+          >
+            <span>{total > results.length ? `See all ${total} results` : 'Open in Questions'}</span>
+            <kbd className="rounded-md bg-zinc-100 px-1.5 py-0.5 text-[11px] text-zinc-600">↵</kbd>
+          </button>
+        </div>
+      )}
     </form>
   )
 }
@@ -157,7 +269,7 @@ function Topbar({ data, due, fresh }: { data: AppData; due: number; fresh: numbe
           <Zap className="size-5 fill-lime text-lime" />
         </span>
       </span>
-      <SearchBox />
+      <SearchBox data={data} />
       <button className="press flex size-14 shrink-0 items-center justify-center rounded-2xl bg-white sm:hidden" onClick={() => navigate('/browse?focus=1')} aria-label="Search questions">
         <Search className="size-5" />
       </button>
@@ -187,13 +299,14 @@ function MobileNav() {
   const items = [
     { to: '/', label: 'Today' },
     { to: '/browse', label: 'Questions' },
+    { to: '/companies', label: 'Companies' },
     { to: '/stats', label: 'Stats' },
     { to: '/settings', label: 'Settings' },
   ]
   return (
-    <nav className="flex gap-1 overflow-x-auto rounded-2xl bg-white p-1.5 lg:hidden">
+    <nav className="flex gap-0.5 overflow-x-auto rounded-2xl bg-white p-1.5 sm:gap-1 lg:hidden">
       {items.map((i) => (
-        <NavLink key={i.to} to={i.to} end className={({ isActive }) => cx('press flex-1 whitespace-nowrap rounded-xl px-3 py-2 text-center text-sm font-medium', isActive ? 'bg-ink text-white' : 'text-zinc-600')}>
+        <NavLink key={i.to} to={i.to} end className={({ isActive }) => cx('press flex-1 whitespace-nowrap rounded-xl px-1.5 py-2 text-center text-[13px] font-medium sm:px-3 sm:text-sm', isActive ? 'bg-ink text-white' : 'text-zinc-600')}>
           {i.label}
         </NavLink>
       ))}
