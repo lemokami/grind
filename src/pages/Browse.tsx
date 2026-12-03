@@ -5,6 +5,7 @@ import type { AppData } from '../hooks/useAppData'
 import { LEVELS, TRACKS, type Difficulty, type Level, type Question, type Track } from '../types'
 import { SETS, SET_BY_ID, planOf } from '../data/sets'
 import { SUGGEST_URL } from '../components/Credit'
+import { COMPANIES, COMPANY_BY_ID } from '../data/companies'
 import { LISTS, SOURCE_LABELS } from '../data'
 import { addCustomQuestion, deleteCustomQuestion, resetQuestion, setHidden } from '../lib/actions'
 import { ReviewPanel } from '../components/ReviewPanel'
@@ -37,6 +38,7 @@ export function Browse({ data }: { data: AppData }) {
   const [scope, setScope] = useState<string>(params.get('set') && SET_BY_ID.has(params.get('set')!) ? params.get('set')! : params.get('q') ? 'all' : 'plan')
   const [list, setList] = useState<string>(params.get('list') && LISTS[params.get('list')!] ? params.get('list')! : 'all')
   const [status, setStatus] = useState<Status | 'all' | 'hidden'>('all')
+  const [company, setCompany] = useState<string>(COMPANY_BY_ID.has(params.get('company') ?? '') ? params.get('company')! : 'all')
   const [query, setQuery] = useState(params.get('q') ?? '')
   const [limit, setLimit] = useState(PAGE)
   const [openId, setOpenId] = useState<string | null>(null)
@@ -51,11 +53,12 @@ export function Browse({ data }: { data: AppData }) {
       .filter((x) => track === 'all' || x.track === track)
       .filter((x) => (scope === 'plan' ? plan.has(x) || cardById.has(x.id) : scope === 'all' ? true : x.set === scope))
       .filter((x) => list === 'all' || x.lists.includes(list))
+      .filter((x) => company === 'all' || x.companies?.[company] != null)
       .filter((x) => (status === 'hidden' ? hidden.has(x.id) : !hidden.has(x.id) && (status === 'all' || statusOf(cardById.get(x.id)) === status)))
       .filter((x) => !settings.hidePremium || !x.premium || cardById.has(x.id))
       .filter((x) => !terms.length || terms.every((t) => searchText(x).includes(t)))
-      .sort((a, b) => TRACKS.findIndex((t) => t.id === a.track) - TRACKS.findIndex((t) => t.id === b.track) || a.order - b.order)
-  }, [questions, track, scope, list, status, query, hidden, cardById, settings])
+      .sort((a, b) => (company !== 'all' ? (b.companies?.[company] ?? 0) - (a.companies?.[company] ?? 0) : 0) || TRACKS.findIndex((t) => t.id === a.track) - TRACKS.findIndex((t) => t.id === b.track) || a.order - b.order)
+  }, [questions, track, scope, list, company, status, query, hidden, cardById, settings])
 
   const open = openId ? questionById.get(openId) : undefined
   const today = startOfDay(new Date())
@@ -78,7 +81,7 @@ export function Browse({ data }: { data: AppData }) {
 
       {adding && <AddCustom onDone={() => setAdding(false)} />}
 
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_repeat(4,auto)]">
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_repeat(5,auto)]">
         <input autoFocus={params.get('focus') === '1'} className="input w-full sm:col-span-2 xl:col-span-1" placeholder="Search title, list, tag, source…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search" />
         <select className="input w-full" value={track} onChange={(e) => setTrack(e.target.value as Track | 'all')} aria-label="Track">
           <option value="all">All tracks</option>
@@ -109,6 +112,25 @@ export function Browse({ data }: { data: AppData }) {
             </option>
           ))}
         </select>
+        <select className="input w-full" value={company} onChange={(e) => setCompany(e.target.value)} aria-label="Company">
+          <option value="all">Any company</option>
+          {settings.companies.length > 0 && (
+            <optgroup label="Your targets">
+              {settings.companies.map((id) => (
+                <option key={id} value={id}>
+                  {COMPANY_BY_ID.get(id)?.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          <optgroup label="All companies">
+            {COMPANIES.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </optgroup>
+        </select>
         <select className="input w-full" value={status} onChange={(e) => setStatus(e.target.value as Status | 'all' | 'hidden')} aria-label="Status">
           <option value="all">Any status</option>
           <option value="new">New</option>
@@ -135,6 +157,7 @@ export function Browse({ data }: { data: AppData }) {
               <QuestionRow
                 key={q.id}
                 index={i}
+                targets={settings.companies}
                 question={q}
                 card={card}
                 onOpen={() => setOpenId(q.id)}

@@ -1,6 +1,7 @@
 import type { CardRecord, Question, Settings, Track } from '../types'
 import { TRACKS } from '../types'
 import { planOf } from '../data/sets'
+import { companyScore } from '../data/companies'
 import { addDays, dayKey, endOfToday, startOfDay } from './dates'
 
 export interface TodayQueue {
@@ -16,7 +17,8 @@ export function eligibleNew(questions: Question[], cards: Map<string, CardRecord
   const plan = planOf(settings)
   return questions
     .filter((q) => plan.has(q) && !cards.has(q.id) && !hidden.has(q.id))
-    .sort((a, b) => a.order - b.order)
+    // Target-company questions first (most asked first), then curated order.
+    .sort((a, b) => companyScore(b, settings.companies ?? []) - companyScore(a, settings.companies ?? []) || a.order - b.order)
 }
 
 /** Round-robin across enabled tracks; the starting track rotates daily so no track always goes first. */

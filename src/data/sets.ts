@@ -8,6 +8,8 @@ export interface QuestionSet {
   description: string
   /** Levels that pre-select this set. Empty = optional, never pre-selected. */
   defaultFor: Level[]
+  /** Filled automatically from target companies; not shown in the set picker. */
+  auto?: boolean
 }
 
 const ALL: Level[] = ['junior', 'senior', 'staff']
@@ -23,6 +25,7 @@ export const SETS: QuestionSet[] = [
   { id: 'dsa-neetcode', track: 'dsa', label: 'NeetCode 150', description: 'The 75 extra problems that complete NeetCode 150', defaultFor: SENIOR_UP },
   { id: 'dsa-mediums', track: 'dsa', label: 'Curated mediums', description: 'Common interview mediums beyond NeetCode', defaultFor: SENIOR_UP },
   { id: 'dsa-hards', track: 'dsa', label: 'Curated hards', description: 'Hard problems that show up in top-tier loops', defaultFor: ['staff'] },
+  { id: 'dsa-company', track: 'dsa', label: 'Company questions', description: 'More LeetCode questions your target companies ask', defaultFor: [], auto: true },
 
   { id: 'fe-core', track: 'frontend', label: 'GFE 75: UI & browser', description: 'Core UI components and HTML/CSS/browser concepts', defaultFor: ALL },
   { id: 'fe-ui', track: 'frontend', label: 'More UI coding', description: 'Harder components, React hooks, accessibility', defaultFor: SENIOR_UP },
@@ -37,8 +40,13 @@ export const SETS: QuestionSet[] = [
   { id: 'be-patterns', track: 'backend', label: 'Backend patterns', description: 'Scaling reads/writes, contention, long-running tasks', defaultFor: SENIOR_UP },
   { id: 'be-projects', track: 'backend', label: 'Build-your-own projects', description: 'CodeCrafters: your own Redis, SQLite, Kafka (multi-day, paid)', defaultFor: [] },
 
+  { id: 'ai-fundamentals', track: 'ai', label: 'AI interview fundamentals', description: 'Formats, planning, driving the AI, verifying its output', defaultFor: ALL },
+  { id: 'ai-problems', track: 'ai', label: 'AI coding problems', description: 'Problems from AI-enabled rounds: Kitchen Orders, Route Planner…', defaultFor: ALL },
+  { id: 'ai-open', track: 'ai', label: 'Open-ended codebase work', description: 'Extend, debug, refactor and review real repos with an AI', defaultFor: SENIOR_UP },
+
   { id: 'sql-50', track: 'sql', label: 'LeetCode SQL 50', description: 'Joins, aggregation, subqueries, window functions', defaultFor: ALL },
   { id: 'sql-datalemur', track: 'sql', label: 'DataLemur', description: 'Real company SQL questions, easy to hard', defaultFor: SENIOR_UP },
+  { id: 'sql-company', track: 'sql', label: 'Company SQL questions', description: 'SQL questions your target companies ask', defaultFor: [], auto: true },
 
   { id: 'hld-starter', track: 'system-design', label: 'Core concepts & starters', description: 'Caching, sharding, CAP, plus Bitly, Dropbox, Yelp', defaultFor: ALL },
   { id: 'hld-breakdowns', track: 'system-design', label: 'Problem breakdowns', description: 'Ticketmaster, WhatsApp, Uber, Google Docs, payments…', defaultFor: SENIOR_UP },
@@ -71,6 +79,9 @@ export function setOf(q: Question): string {
       if (q.tags.includes('concurrency')) return 'be-concurrency'
       if (q.tags.includes('project')) return 'be-projects'
       return 'be-tech'
+    case 'ai':
+      if (q.tags.includes('ai-fundamentals')) return 'ai-fundamentals'
+      return q.tags.includes('ai-open-ended') ? 'ai-open' : 'ai-problems'
     case 'sql':
       return has('sql50') ? 'sql-50' : 'sql-datalemur'
     case 'system-design':
@@ -93,14 +104,17 @@ export const tracksFromSets = (sets: Iterable<string>) => {
 }
 
 /** Is this question part of the user's plan? Custom questions always are. */
-export function inPlan(q: Question, sets: Set<string>, settings: Pick<Settings, 'hidePremium'>) {
+export function inPlan(q: Question, sets: Set<string>, settings: Pick<Settings, 'hidePremium'> & { companies?: string[] }) {
   if (q.custom) return true
   if (settings.hidePremium && q.premium) return false
+  // Anything your target companies ask is in, whatever set it's in.
+  if (q.companies && settings.companies?.some((c) => q.companies![c] != null)) return true
   return q.set ? sets.has(q.set) : false
 }
 
 /** Everything the app needs to know about what's "in" for this user. */
-export function planOf(settings: Pick<Settings, 'sets' | 'level' | 'hidePremium'>) {
+export function planOf(settings: Pick<Settings, 'sets' | 'level' | 'hidePremium'> & { companies?: string[] }) {
   const sets = selectedSets(settings)
-  return { sets, tracks: tracksFromSets(sets), has: (q: Question) => inPlan(q, sets, settings) }
+  const tracks = tracksFromSets(settings.companies?.length ? [...sets, 'dsa-company'] : sets)
+  return { sets, tracks, has: (q: Question) => inPlan(q, sets, settings) }
 }

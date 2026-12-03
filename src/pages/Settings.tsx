@@ -4,6 +4,7 @@ import { saveSettings, requestPersistentStorage } from '../db/db'
 import { LEVELS } from '../types'
 import { defaultSets, planOf, selectedSets, tracksFromSets } from '../data/sets'
 import { SetPicker } from '../components/SetPicker'
+import { CompanyPicker } from '../components/Companies'
 import { ContributeLinks, DesignCredit } from '../components/Credit'
 import { Num } from '../components/Num'
 import { downloadBackup, importBackup, parseBackup, type ImportMode } from '../lib/backup'
@@ -90,6 +91,11 @@ export function SettingsPage({ data }: { data: AppData }) {
         <div className="mt-4">
           <SetPicker questions={questions} level={settings.level} value={currentSets} onChange={(next) => next.length && saveSets(next)} hidePremium={settings.hidePremium} />
         </div>
+      </Section>
+
+      <Section title="Target companies">
+        <p className="mb-4 text-sm text-zinc-500">Questions these companies ask join your plan and come first in your queue.</p>
+        <CompanyPicker value={settings.companies} onChange={(next) => saveSettings({ companies: next })} questions={questions} />
       </Section>
 
       <Section title="Daily load">

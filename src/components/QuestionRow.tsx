@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import type { CardRecord, Question } from '../types'
 import { DifficultyPill, Pill, TrackBadge, cx, questionSubtitle, stagger } from './bits'
+import { AskedAt } from './Companies'
+import { SourceIcon } from './SourceIcon'
 
 export function QuestionRow({
   question,
@@ -8,8 +10,11 @@ export function QuestionRow({
   onOpen,
   right,
   index,
+  targets,
 }: {
   index?: number
+  /** Target companies, shown first in the logo row. */
+  targets?: string[]
   question: Question
   card?: CardRecord
   onOpen: () => void
@@ -24,7 +29,9 @@ export function QuestionRow({
           <span className="mt-1 flex min-w-0 items-center gap-2">
             <DifficultyPill d={question.difficulty} />
             {question.premium && <Pill tone="violet">Premium</Pill>}
+            <SourceIcon source={question.source} size={14} />
             <span className="min-w-0 truncate text-sm text-zinc-500">{questionSubtitle(question)}</span>
+            <AskedAt q={question} targets={targets} />
           </span>
           {card?.notes && <span className="mt-0.5 block truncate text-xs text-zinc-500">Note: {card.notes}</span>}
         </span>

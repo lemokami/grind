@@ -48,3 +48,20 @@ export async function wipeEverything() {
     await Promise.all([db.cards.clear(), db.reviews.clear(), db.customQuestions.clear(), db.kv.clear()])
   })
 }
+
+/**
+ * Onboarding calibration: record how a question feels without it counting as today's work.
+ * Schedules it as if rated yesterday and writes only the card (no review row, so streaks and time stay clean).
+ */
+export async function seedCalibration(answers: { questionId: string; grade: 2 | 3 | 4 }[]) {
+  if (!answers.length) return
+  const settings = await getSettings()
+  const yesterday = new Date(Date.now() - 86_400_000)
+  yesterday.setHours(12, 0, 0, 0)
+  const cards = []
+  for (const a of answers) {
+    const { card } = await applyReview(undefined, { questionId: a.questionId, grade: a.grade }, settings, yesterday)
+    cards.push(card)
+  }
+  await db.cards.bulkPut(cards)
+}

@@ -37,7 +37,7 @@ describe('seed data', () => {
   })
   it('every track has junior-level content', () => {
     const tracks = new Set(SEED_QUESTIONS.filter((q) => q.level === 'junior').map((q) => q.track))
-    expect(tracks.size).toBe(7)
+    expect(tracks.size).toBe(8)
   })
 })
 
@@ -206,7 +206,7 @@ describe('question sets', () => {
     for (const id of diff) expect(id.startsWith('dsa-'), id).toBe(true)
   })
   it('juniors get every track, including backend', () => {
-    expect(planOf({ ...settings, level: 'junior', sets: null }).tracks).toEqual(['dsa', 'frontend', 'javascript', 'backend', 'sql', 'system-design', 'lld'])
+    expect(planOf({ ...settings, level: 'junior', sets: null }).tracks).toEqual(['dsa', 'frontend', 'javascript', 'backend', 'ai', 'sql', 'system-design', 'lld'])
   })
   it('custom picks override the level defaults', () => {
     const p = planOf({ ...settings, level: 'senior', sets: ['fe-core'] })
@@ -243,5 +243,27 @@ describe('timer', () => {
     expect(formatClock(3725)).toBe('1:02:05')
     expect(elapsedMs({ accumulatedMs: 60_000, startedAt: 1000 }, 31_000)).toBe(90_000)
     expect(elapsedMs({ accumulatedMs: 60_000, startedAt: null }, 31_000)).toBe(60_000)
+  })
+})
+
+describe('target companies', () => {
+  it('has companies with enough questions and valid logos or colours', async () => {
+    const { COMPANIES } = await import('../data/companies')
+    expect(COMPANIES.length).toBeGreaterThan(30)
+    for (const c of COMPANIES) {
+      expect(c.count, c.name).toBeGreaterThanOrEqual(10)
+      expect(Boolean(c.logo || c.color), c.name).toBe(true)
+    }
+  })
+  it('puts a target company’s most-asked questions first, even outside chosen sets', async () => {
+    const { eligibleNew } = await import('../lib/queue')
+    const s = { ...settings, sets: ['fe-core'], companies: ['google'] }
+    const first = eligibleNew(SEED_QUESTIONS, new Map(), s).slice(0, 10)
+    for (const q of first) expect(q.companies?.google, q.id).toBeGreaterThan(0)
+    const freqs = first.map((q) => q.companies!.google)
+    expect([...freqs].sort((a, b) => b - a)).toEqual(freqs)
+  })
+  it('AI coding track exists for every level', () => {
+    for (const level of ['junior', 'senior', 'staff'] as const) expect(planOf({ ...settings, level, sets: null }).tracks).toContain('ai')
   })
 })

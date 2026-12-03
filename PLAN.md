@@ -21,7 +21,7 @@ when you see it again: hard ones come back soon, easy ones drift out to weeks.
 | System Design (HLD) | Hello Interview core concepts + problem breakdowns | 41 |
 | Low-Level Design | Hello Interview LLD + awesome-low-level-design + 5 of our own concurrency prompts | 43 |
 
-**637 questions in total, in 22 question sets.** Your **level** (**Junior / Senior / Staff**) pre-selects sets; you can switch any set on or off (onboarding step and Settings → Your plan).
+**1,218 questions in total (661 curated + 557 company-only), in 27 question sets across 8 tracks.** Your **level** (**Junior / Senior / Staff**) pre-selects sets; you can switch any set on or off (onboarding step and Settings → Your plan).
 
 All data lives **in the browser** (IndexedDB). There are no accounts and no server. The app reminds you to
 **download a backup** every 3, 5 or 7 days.
@@ -164,26 +164,17 @@ Code map: `src/types.ts` · `src/data/` (seeds) · `src/db/db.ts` · `src/srs/sc
 - [x] Redesign: dashboard layout (sidebar, top bar, stat cards, queue, week at a glance, focus suggestion, track progress); lime / violet / black palette, Geist font, light theme
 - [ ] Try it for a week, then tune the defaults (new/day, retention, max interval)
 
-### v2: smaller, personalised plans (feedback from friends, 2026-12-03)
+### v2: smaller, personalised plans (feedback from friends, 2026-12-03) ✅ shipped
 
-**Problem:** 600+ questions is too many. Nobody should be told to grind all of them; a senior engineer shouldn't redo things they already know.
+**Problem:** 600+ questions is too many; a senior engineer shouldn't redo what they already know.
 
-**Requests:**
-1. **Calibration at onboarding**: show a short sample of questions and ask "easy / okay / hard / never seen" for each. Use the answers to skip or fast-track what they already know and build a smaller suggested list.
-2. **Target companies**: pick companies you're interviewing at; weight or build the list from questions those companies ask. Show each company's logo.
-3. **AI-assisted coding section**: industry-style AI coding interview problems people can practise with an AI assistant on their own machine.
-4. **Source icons**: external links show the LeetCode / GreatFrontEnd / Hello Interview icon.
-5. _(The request message was cut off after this point; waiting for the rest.)_
-
-**Proposed design (to confirm):**
-- *Calibration:* ~2 representative questions per set in the user's plan (about 20–30 taps, skippable). "Easy" on a set's sample marks that set as known: its questions are scheduled far out (or hidden), not introduced daily. "Hard" or "never seen" keeps the set and pulls those questions forward. Result: a "Suggested plan" of roughly 100–150 questions instead of 600, with the full bank still browsable.
-- *Companies:* new `companies` field on questions plus a company picker step; questions tagged for chosen companies are introduced first and get a "Asked at Google · Meta" badge. Logos from Simple Icons (CC0 SVGs) where available, a lettered tile otherwise.
-- *AI coding:* a new track with multi-file "build/extend this feature with an AI assistant" exercises, rated on outcome and on how well you steered the AI.
-- *Source icons:* small brand marks next to the Open question button and in rows.
-
-**Open questions:**
-- Where company-question data comes from (LeetCode's company tags are Premium-only; community GitHub lists are scraped from it).
-- Which sources to use for AI coding questions.
+- [x] **Quick check (calibration)** onboarding step: one representative question per chosen set, rated Never seen / Hard / Okay / Easy. Sets rated Easy are dropped from the plan (with a Keep option on the last step); answers become starting schedules without counting as today's work (`seedCalibration`: card only, no review row). The ready step shows how many weeks the plan takes at your pace.
+- [x] **Target companies**: 47 companies from the community list [liquidslr/leetcode-company-wise-problems](https://github.com/liquidslr/leetcode-company-wise-problems) (top 50 per company, last 6 months, falling back to all time; companies with fewer than 10 questions skipped). `npm run companies` refreshes `src/data/companies.json`. Picking companies adds their questions to the plan and puts the most-asked first. 557 company-only LeetCode questions join only through targets. Picker in onboarding and Settings; company filter on Questions; "Asked at" logos on rows and in the review window.
+- [x] **Logos**: Simple Icons (CC0) where available, otherwise a lettered tile in the brand colour.
+- [x] **AI-assisted coding track** (24): Hello Interview AI-coding fundamentals and 13 problem breakdowns, plus 5 of our own open-ended "work in a real repo with an AI" exercises (Senior+).
+- [x] **Source icons**: LeetCode / GitHub / CodeCrafters (Simple Icons) and GreatFrontEnd / Hello Interview / DataLemur favicons on the Open button, rows and pills.
+- [ ] The original request message was cut off after "lead codes icon should be there, that"; follow up on the rest.
+- [ ] Plans can still be large for Senior + several companies (~500); consider per-set caps for sets rated "Okay".
 
 ### Later / nice-to-have
 - [ ] PWA install + offline (vite-plugin-pwa)

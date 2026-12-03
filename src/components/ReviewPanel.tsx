@@ -9,12 +9,16 @@ import { createPortal } from 'react-dom'
 import { ExternalLink, Pause, Play, RotateCcw, Timer as TimerIcon, X } from 'lucide-react'
 import { clearTimer, formatClock, useQuestionTimer } from '../lib/timer'
 import { QuestionMeta, TrackBadge, cx, trackOf } from './bits'
+import { AskedAt } from './Companies'
+import { SourceIcon } from './SourceIcon'
+import { SOURCE_LABELS } from '../data'
 
 const HOW_TO: Record<string, string> = {
   dsa: 'Re-solve it fully from scratch (no peeking at your old code). Rate honestly: Again if you could not get a working solution.',
   frontend: 'Build it end-to-end in the GreatFrontEnd editor. Rate on how cleanly you got to a working, accessible solution.',
   javascript: 'Implement it from scratch and run the tests. Rate on how cleanly you got every case passing.',
   sql: 'Write the query from scratch and run it against the examples.',
+  ai: 'Work in a real editor with your AI assistant (Cursor, Claude Code, Copilot…). Plan before prompting, keep it on track, and verify with tests. Rate both the result and how well you drove the AI.',
   backend: 'Explain it out loud or on paper first (how it works, how it scales, how it fails, when not to use it), or solve the problem from scratch. Then check the source and rate how close you were.',
   'system-design': 'Spend 30–45 min sketching the design yourself first (requirements → API → data → high-level → deep dives). Then read the breakdown and rate how close you were.',
   lld: 'Spend 30–45 min sketching classes, interfaces and key flows yourself first. Then compare with the reference and rate how close you were.',
@@ -139,6 +143,12 @@ export function ReviewPanel({
               </h2>
               <div className="mt-2">
                 <QuestionMeta q={question} />
+                {question.companies && (
+                  <div className="mt-2 flex items-center gap-2 text-xs text-zinc-500">
+                    <AskedAt q={question} targets={settings.companies} max={6} size={18} />
+                    <span>Asked at {Object.keys(question.companies).length} {Object.keys(question.companies).length === 1 ? 'company' : 'companies'}</span>
+                  </div>
+                )}
               </div>
             </div>
             <button className="press flex size-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200 hover:bg-zinc-50" onClick={() => close(false)} aria-label="Close">
@@ -179,7 +189,10 @@ export function ReviewPanel({
         <div className="flex flex-wrap items-center gap-3">
           {question.url && (
             <button className="btn btn-primary h-12 px-5 text-[15px]" onClick={openQuestion}>
-              Open question <ExternalLink className="size-4" />
+              <span className="flex size-6 items-center justify-center rounded-md bg-white">
+                <SourceIcon source={question.source} size={15} />
+              </span>
+              Open on {SOURCE_LABELS[question.source]} <ExternalLink className="size-4" />
               <kbd className="rounded-md bg-white/15 px-1.5 text-[11px]">O</kbd>
             </button>
           )}

@@ -31,14 +31,14 @@ export function SetPicker({
   }
   const setTrack = (track: string, on: boolean) => {
     const next = new Set(selected)
-    for (const s of SETS) if (s.track === track) on ? next.add(s.id) : next.delete(s.id)
+    for (const s of SETS) if (s.track === track && !s.auto) on ? next.add(s.id) : next.delete(s.id)
     onChange(SETS.map((s) => s.id).filter((s) => next.has(s)))
   }
 
   return (
     <div className="space-y-5">
       {TRACKS.map((t, ti) => {
-        const sets = SETS.filter((s) => s.track === t.id)
+        const sets = SETS.filter((s) => s.track === t.id && !s.auto)
         const onCount = sets.filter((s) => selected.has(s.id)).length
         const all = onCount === sets.length
         return (

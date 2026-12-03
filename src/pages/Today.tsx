@@ -13,6 +13,8 @@ import { addDays, dayKey, daysBetween, startOfDay } from '../lib/dates'
 import { downloadBackup } from '../lib/backup'
 import { MASTERED_DAYS, currentIntervalDays } from '../srs/scheduler'
 import { ReviewPanel } from '../components/ReviewPanel'
+import { SourceIcon } from '../components/SourceIcon'
+import { AskedAt } from '../components/Companies'
 import { Duration, Num } from '../components/Num'
 import { Dots, Empty, Pill, Segmented, cx, questionSubtitle, stagger, trackLabel, trackOf, type Tone } from '../components/bits'
 
@@ -265,7 +267,13 @@ export function Today({ data }: { data: AppData }) {
                   <span className="w-12 shrink-0 text-[17px] font-semibold">{r.lead}</span>
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 font-medium text-pretty sm:line-clamp-1">{r.question.title}</span>
-                    <span className="block truncate text-sm text-zinc-500">{questionSubtitle(r.question)}</span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <SourceIcon source={r.question.source} size={14} />
+                      <span className="truncate text-sm text-zinc-500">{questionSubtitle(r.question)}</span>
+                      {settings.companies.length > 0 && r.question.companies && Object.keys(r.question.companies).some((c) => settings.companies.includes(c)) && (
+                        <AskedAt q={{ ...r.question, companies: Object.fromEntries(Object.entries(r.question.companies).filter(([c]) => settings.companies.includes(c))) }} targets={settings.companies} max={3} size={16} />
+                      )}
+                    </span>
                   </span>
                   <span className="hidden w-36 truncate text-[15px] text-zinc-700 md:block">{trackLabel(r.question.track)}</span>
                   <span className="hidden w-16 text-[15px] text-zinc-500 sm:block">{trackOf(r.question.track).minutes} min</span>

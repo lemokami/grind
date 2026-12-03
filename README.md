@@ -4,7 +4,9 @@
 
 Live: https://grind.jess.win · Code: https://github.com/lemokami/grind
 
-Daily interview reps with spaced repetition: DSA (LeetCode), frontend and JavaScript (GreatFrontEnd), backend (Hello Interview, LeetCode concurrency, CodeCrafters), SQL (LeetCode, DataLemur), system design and LLD (Hello Interview and more). Pick a level and the question sets you want.
+Daily interview reps with spaced repetition: DSA (LeetCode), frontend and JavaScript (GreatFrontEnd), backend (Hello Interview, LeetCode concurrency, CodeCrafters), AI-assisted coding (Hello Interview), SQL (LeetCode, DataLemur), system design and LLD (Hello Interview and more). Pick a level, your target companies (47, with logos) and the question sets you want; a quick check at the start skips what you already know.
+
+Company lists come from the community-maintained [liquidslr/leetcode-company-wise-problems](https://github.com/liquidslr/leetcode-company-wise-problems) (`npm run companies` to refresh). Logos from [Simple Icons](https://simpleicons.org).
 
 You solve a question on its source site, come back and rate it (Again / Hard / Good / Easy), and Grind schedules the next review. Your progress is stored only in your browser, and the app reminds you to download a backup every few days.
 
@@ -15,6 +17,7 @@ npm test
 npm run build    # static site in dist/
 npm run deploy   # build + deploy to Cloudflare
 npm run og       # regenerate the share image and app icons
+npm run companies  # refresh company question lists
 ```
 
 ## Design inspiration

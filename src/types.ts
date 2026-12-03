@@ -1,6 +1,6 @@
 import type { FsrsCard } from './srs/scheduler'
 
-export type Track = 'dsa' | 'frontend' | 'javascript' | 'backend' | 'sql' | 'system-design' | 'lld'
+export type Track = 'dsa' | 'frontend' | 'javascript' | 'backend' | 'ai' | 'sql' | 'system-design' | 'lld'
 export type Level = 'junior' | 'senior' | 'staff'
 export type Difficulty = 'easy' | 'medium' | 'hard'
 export type Source = 'leetcode' | 'greatfrontend' | 'hellointerview' | 'datalemur' | 'github' | 'codecrafters' | 'custom'
@@ -10,6 +10,7 @@ export const TRACKS: { id: Track; label: string; short: string; code: string; mi
   { id: 'frontend', label: 'Frontend / UI', short: 'Frontend', code: 'FE', minutes: 45 },
   { id: 'javascript', label: 'JavaScript', short: 'JavaScript', code: 'JS', minutes: 30 },
   { id: 'backend', label: 'Backend', short: 'Backend', code: 'BE', minutes: 40 },
+  { id: 'ai', label: 'AI-assisted coding', short: 'AI coding', code: 'AI', minutes: 60 },
   { id: 'sql', label: 'SQL', short: 'SQL', code: 'SQL', minutes: 20 },
   { id: 'system-design', label: 'System Design', short: 'System Design', code: 'HLD', minutes: 45 },
   { id: 'lld', label: 'Low-Level Design', short: 'Low-Level Design', code: 'LLD', minutes: 45 },
@@ -39,6 +40,8 @@ export interface Question {
   order: number
   /** Question set this belongs to (see data/sets.ts). Filled in for seeds. */
   set?: string
+  /** Company id -> how often they ask it (0–100), from the community company lists. */
+  companies?: Record<string, number>
   premium?: boolean
   custom?: boolean
 }
@@ -79,13 +82,15 @@ export interface Settings {
   hiddenIds: string[]
   /** Selected question sets. null = use the defaults for the level. */
   sets: string[] | null
+  /** Target companies (ids from data/companies.json). Their questions join the plan, most-asked first. */
+  companies: string[]
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
   name: '',
   level: 'senior',
-  tracks: ['dsa', 'frontend', 'javascript', 'backend', 'sql', 'system-design', 'lld'],
+  tracks: ['dsa', 'frontend', 'javascript', 'backend', 'ai', 'sql', 'system-design', 'lld'],
   newPerDay: 3,
   backupIntervalDays: 3,
   lastBackupAt: null,
@@ -96,6 +101,7 @@ export const DEFAULT_SETTINGS: Settings = {
   maxIntervalDays: 60,
   hiddenIds: [],
   sets: null,
+  companies: [],
 }
 
 export const RATING_LABELS: Record<1 | 2 | 3 | 4, string> = { 1: 'Again', 2: 'Hard', 3: 'Good', 4: 'Easy' }

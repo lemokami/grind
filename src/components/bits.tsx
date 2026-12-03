@@ -3,6 +3,7 @@ import type { CardRecord, Difficulty, Question } from '../types'
 import { TRACKS } from '../types'
 import { SOURCE_LABELS, LISTS } from '../data'
 import { MASTERED_DAYS, currentIntervalDays } from '../srs/scheduler'
+import { SourceIcon } from './SourceIcon'
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(' ')
@@ -97,7 +98,9 @@ export function QuestionMeta({ q }: { q: Question }) {
     <div className="flex flex-wrap items-center gap-1.5">
       <Pill>{trackOf(q.track)?.code}</Pill>
       <DifficultyPill d={q.difficulty} />
-      <Pill>{SOURCE_LABELS[q.source]}</Pill>
+      <Pill>
+        <SourceIcon source={q.source} size={13} /> {SOURCE_LABELS[q.source]}
+      </Pill>
       {q.premium && <Pill tone="violet">Premium</Pill>}
       {q.tags.slice(0, 2).map((t) => (
         <Pill key={t}>{t}</Pill>
