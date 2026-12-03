@@ -82,7 +82,7 @@ export function Browse({ data }: { data: AppData }) {
       {adding && <AddCustom onDone={() => setAdding(false)} />}
 
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_repeat(5,auto)]">
-        <input autoFocus={params.get('focus') === '1'} className="input w-full sm:col-span-2 xl:col-span-1" placeholder="Search title, list, tag, source…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search" />
+        <input autoComplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" autoFocus={params.get('focus') === '1'} className="input w-full sm:col-span-2 xl:col-span-1" placeholder="Search title, list, tag, source…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search" />
         <select className="input w-full" value={track} onChange={(e) => setTrack(e.target.value as Track | 'all')} aria-label="Track">
           <option value="all">All tracks</option>
           {TRACKS.map((t) => (

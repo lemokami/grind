@@ -16,6 +16,12 @@ export function CompanyLogo({ id, size = 20, className }: { id: string; size?: n
         </svg>
       </span>
     )
+  if (c.img)
+    return (
+      <span className={cx('inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-white ring-1 ring-zinc-200', className)} style={{ width: size, height: size }} title={c.name}>
+        <img src={c.img} alt="" width={size * 0.78} height={size * 0.78} className="rounded-[3px] object-contain" loading="lazy" />
+      </span>
+    )
   return (
     <span className={cx('inline-flex shrink-0 items-center justify-center rounded-md font-semibold text-white', className)} style={{ width: size, height: size, background: c.color, fontSize: size * 0.5 }} title={c.name} aria-hidden>
       {c.name[0]}
@@ -61,7 +67,7 @@ export function CompanyPicker({ value, onChange, questions }: { value: string[];
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3 focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/10">
           <Search className="size-4 shrink-0 text-zinc-400" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search companies" aria-label="Search companies" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+          <input autoComplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search companies" aria-label="Search companies" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
         </label>
         {value.length > 0 && (
           <button type="button" className="btn btn-sm" onClick={() => onChange([])}>

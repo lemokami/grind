@@ -56,7 +56,7 @@ export function SettingsPage({ data }: { data: AppData }) {
         <PageHeader title="Settings" sub="Everything is saved in this browser as you change it." />
         <label className="mt-6 block">
           <span className="label block">Your name (used in the greeting)</span>
-          <input className="input mt-1.5 w-full sm:w-80" defaultValue={settings.name} onBlur={(e) => saveSettings({ name: e.target.value.trim() })} placeholder="Your first name" />
+          <input autoComplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" className="input mt-1.5 w-full sm:w-80" defaultValue={settings.name} onBlur={(e) => saveSettings({ name: e.target.value.trim() })} placeholder="Your first name" />
         </label>
       </section>
 

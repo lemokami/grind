@@ -13,6 +13,8 @@ export interface Company {
   count: number
   logo?: { path: string; hex: string }
   color?: string
+  /** Favicon-based logo for companies not in Simple Icons. */
+  img?: string
 }
 
 interface RawQuestion {

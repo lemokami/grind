@@ -2,10 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, Minus, Plus, Repeat, Sparkles, Star, Target } from 'lucide-react'
 import { saveSettings, requestPersistentStorage } from '../db/db'
 import { LEVELS, TRACKS, type Level, type Question, type Settings } from '../types'
-import { SET_BY_ID, defaultSets, inPlan, tracksFromSets } from '../data/sets'
-import { COMPANY_BY_ID, COMPANY_SOURCE, companyScore } from '../data/companies'
-import { AskedAt, CompanyLogo, CompanyPicker } from '../components/Companies'
-import { seedCalibration } from '../lib/actions'
+import { defaultSets, inPlan, tracksFromSets } from '../data/sets'
+import { COMPANY_BY_ID, COMPANY_SOURCE } from '../data/companies'
+import { CompanyLogo, CompanyPicker } from '../components/Companies'
 import { SetPicker } from '../components/SetPicker'
 import { ContributeLinks, DesignCredit } from '../components/Credit'
 import { buildToday } from '../lib/queue'
@@ -13,17 +12,9 @@ import { Segmented, cx, questionSubtitle, stagger, trackOf } from '../components
 import { Logo } from '../components/Shell'
 import { Num } from '../components/Num'
 
-const STEPS = ['Welcome', 'Name', 'Level', 'Target companies', 'What to practise', 'Quick check', 'Pace', 'Ready'] as const
-const S = { welcome: 0, name: 1, level: 2, companies: 3, sets: 4, check: 5, pace: 6, ready: 7 } as const
+const STEPS = ['Welcome', 'Name', 'Level', 'Target companies', 'What to practise', 'Pace', 'Ready'] as const
+const S = { welcome: 0, name: 1, level: 2, companies: 3, sets: 4, pace: 5, ready: 6 } as const
 
-type Feel = 'new' | 'hard' | 'okay' | 'easy'
-const FEEL: [Feel, string][] = [
-  ['new', 'Never seen'],
-  ['hard', 'Hard'],
-  ['okay', 'Okay'],
-  ['easy', 'Easy'],
-]
-const FEEL_GRADE: Record<Exclude<Feel, 'new'>, 2 | 3 | 4> = { hard: 2, okay: 3, easy: 4 }
 
 function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
@@ -57,31 +48,15 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
   const [backupIntervalDays, setBackupIntervalDays] = useState(settings.backupIntervalDays)
   const [hidePremium, setHidePremium] = useState(settings.hidePremium)
   const [companies, setCompanies] = useState<string[]>(settings.companies ?? [])
-  const [feel, setFeel] = useState<Record<string, Feel>>({})
-  const [keepSets, setKeepSets] = useState<string[]>([])
   const nameRef = useRef<HTMLInputElement>(null)
 
-  // Quick check: one representative question per chosen set (target-company favourites first).
-  const samples = useMemo(() => {
-    const out: Question[] = []
-    for (const id of sets) {
-      const pick = questions
-        .filter((q) => q.set === id && !(hidePremium && q.premium))
-        .sort((a, b) => companyScore(b, companies) - companyScore(a, companies) || a.order - b.order)[0]
-      if (pick) out.push(pick)
-    }
-    return out.slice(0, 24)
-  }, [questions, sets, companies, hidePremium])
-  // Sets whose sample felt easy are suggested to drop (people can keep them on the last step).
-  const easySets = samples.filter((q) => feel[q.id] === 'easy').map((q) => q.set!)
-  const droppedSets = easySets.filter((id) => !keepSets.includes(id))
-  const finalSets = sets.filter((id) => !droppedSets.includes(id))
+  const finalSets = sets
 
   const countFor = (setIds: string[]) => {
     const on = new Set(setIds)
     return questions.filter((q) => !q.custom && inPlan(q, on, { hidePremium, companies })).length
   }
-  const pool = countFor(step >= S.check ? finalSets : sets)
+  const pool = countFor(finalSets)
   const draft: Settings = { ...settings, name, level, sets: finalSets, tracks: tracksFromSets(finalSets), companies, newPerDay, backupIntervalDays, hidePremium }
   const firstPicks = useMemo(() => buildToday(questions, [], draft).fresh, [questions, level, finalSets.join(), companies.join(), newPerDay, hidePremium]) // eslint-disable-line react-hooks/exhaustive-deps
   const minutesPerDay = Math.round((newPerDay * TRACKS.filter((t) => tracks.includes(t.id)).reduce((s, t) => s + t.minutes, 0)) / Math.max(1, tracks.length))
@@ -99,9 +74,6 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
     setLeaving(true)
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     await new Promise((r) => setTimeout(r, reduce ? 0 : 220))
-    await seedCalibration(
-      samples.filter((q) => feel[q.id] && feel[q.id] !== 'new').map((q) => ({ questionId: q.id, grade: FEEL_GRADE[feel[q.id] as Exclude<Feel, 'new'>] })),
-    )
     await saveSettings({ onboarded: true, name: name.trim(), level, sets: finalSets, tracks: tracksFromSets(finalSets), companies, newPerDay, backupIntervalDays, hidePremium, createdAt: new Date().toISOString() })
     requestPersistentStorage()
   }
@@ -192,7 +164,7 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
               <div>
                 <h2 tabIndex={-1} className="text-[30px] font-semibold tracking-tight text-balance outline-none">What should we call you?</h2>
                 <p className="mt-2 text-[15px] text-zinc-600">Used for your greeting. Optional: leave it blank and continue.</p>
-                <input ref={nameRef} className="input mt-8 h-14 w-full rounded-2xl px-4 text-lg sm:w-96" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your first name" aria-label="Your first name" />
+                <input ref={nameRef} autoComplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" className="input mt-8 h-14 w-full rounded-2xl px-4 text-lg sm:w-96" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your first name" aria-label="Your first name" />
                 {name.trim() && <p className="enter mt-4 text-zinc-500">Good to meet you, {name.trim().split(' ')[0]} 👋</p>}
               </div>
             )}
@@ -260,45 +232,6 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
                   <SetPicker questions={questions} level={level} value={sets} onChange={setSets} hidePremium={hidePremium} />
                 </div>
                 {sets.length === 0 && <p className="enter mt-4 text-sm text-red-600">Choose at least one set to continue.</p>}
-              </div>
-            )}
-
-            {step === S.check && (
-              <div>
-                <h2 tabIndex={-1} className="text-[30px] font-semibold tracking-tight text-balance outline-none">Quick check: how do these feel?</h2>
-                <p className="mt-2 text-[15px] text-zinc-600">One question from each set you picked. Don't solve them, just be honest. Sets that feel easy get skipped so your plan stays small; anything hard comes up sooner.</p>
-                <ul className="mt-6 space-y-2">
-                  {samples.map((q, i) => (
-                    <li key={q.id} className="enter row flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:pl-4" style={stagger(Math.min(i, 10))}>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2">
-                          <span className="truncate font-medium">{q.title}</span>
-                          {q.companies && <AskedAt q={q} targets={companies} max={2} size={16} />}
-                        </span>
-                        <span className="block truncate text-xs text-zinc-500">
-                          {trackOf(q.track).code} · {SET_BY_ID.get(q.set!)?.label}
-                        </span>
-                      </span>
-                      <span className="grid shrink-0 grid-cols-4 gap-1 rounded-xl bg-white p-1 ring-1 ring-zinc-200" role="radiogroup" aria-label={`How does ${q.title} feel?`}>
-                        {FEEL.map(([f, label]) => (
-                          <button
-                            key={f}
-                            type="button"
-                            role="radio"
-                            aria-checked={feel[q.id] === f}
-                            onClick={() => setFeel((cur) => ({ ...cur, [q.id]: f }))}
-                            className={cx('press whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium sm:text-[13px]', feel[q.id] === f ? (f === 'easy' ? 'bg-lime text-ink' : f === 'hard' ? 'bg-amber-100 text-amber-900' : 'bg-ink text-white') : 'text-zinc-600 hover:bg-zinc-100')}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-4 text-sm text-zinc-500" aria-live="polite">
-                  {Object.keys(feel).length} of {samples.length} answered{easySets.length ? ` · ${easySets.length} ${easySets.length === 1 ? 'set' : 'sets'} you can skip` : ''}. Unanswered is fine.
-                </p>
               </div>
             )}
 
@@ -371,27 +304,9 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
                   ))}
                 </div>
                 <p className="mt-3 text-sm text-zinc-500">
-                  At {newPerDay} new a day that's about {Math.max(1, Math.ceil(pool / newPerDay / 7))} weeks to see every question once. Too much? Go back and switch off sets, or rate more as easy.
+                  At {newPerDay} new a day that's about {Math.max(1, Math.ceil(pool / newPerDay / 7))} weeks to see every question once. Already know one? Open it and mark it as known, and it drops out of your queue.
                 </p>
                 <p className="mt-3 text-[15px] text-zinc-600">Open a question, solve it on its site, then come back and rate how hard it was. Grind schedules the next review for you.</p>
-                {easySets.length > 0 && (
-                  <div className="mt-5 rounded-2xl border border-dashed border-zinc-300 p-4">
-                    <p className="text-sm font-semibold">Skipping what you already know</p>
-                    <p className="text-sm text-zinc-500">These felt easy, so they're out of your plan. Keep any you still want.</p>
-                    <ul className="mt-3 flex flex-wrap gap-2">
-                      {easySets.map((id) => {
-                        const kept = keepSets.includes(id)
-                        return (
-                          <li key={id}>
-                            <button type="button" onClick={() => setKeepSets((cur) => (kept ? cur.filter((x) => x !== id) : [...cur, id]))} className={cx('press rounded-lg px-3 py-1.5 text-sm', kept ? 'bg-ink text-white' : 'bg-zinc-100 text-zinc-500 line-through')}>
-                              {SET_BY_ID.get(id)?.label} {kept ? '· kept' : '· keep?'}
-                            </button>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  </div>
-                )}
                 {companies.length > 0 && (
                   <p className="mt-4 flex flex-wrap items-center gap-2 text-sm text-zinc-600">
                     Targeting

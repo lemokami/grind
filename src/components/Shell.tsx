@@ -129,7 +129,7 @@ function SearchBox() {
       role="search"
     >
       <Search className="size-5 shrink-0 text-zinc-400" />
-      <input ref={ref} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search questions, tracks, patterns" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-zinc-400" aria-label="Search questions" />
+      <input ref={ref} autoComplete="off" data-1p-ignore data-lpignore="true" data-form-type="other" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search questions, tracks, patterns" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-zinc-400" aria-label="Search questions" />
       <kbd className="hidden rounded-md bg-zinc-100 px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 sm:block">⌘K</kbd>
     </form>
   )

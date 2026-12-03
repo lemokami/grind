@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { CardRecord, Question, Settings } from '../types'
 import { RATING_LABELS } from '../types'
 import { previewIntervals, type Grade } from '../srs/scheduler'
-import { rateQuestion, saveNotes } from '../lib/actions'
+import { rateQuestion, saveNotes, seedCalibration } from '../lib/actions'
 import { daysBetween, formatInterval, startOfDay } from '../lib/dates'
 import { toast } from './Toast'
 import { createPortal } from 'react-dom'
@@ -75,6 +75,17 @@ export function ReviewPanel({
   const openQuestion = () => {
     if (question.url) window.open(question.url, '_blank', 'noopener,noreferrer')
     timer.start()
+  }
+
+  // Mark a new question as already familiar: schedules it without counting as today's work.
+  const markKnown = async (g: 2 | 4) => {
+    if (saving) return
+    setSaving(true)
+    await seedCalibration([{ questionId: question.id, grade: g }])
+    if (notes) await saveNotes(question.id, notes)
+    clearTimer(question.id)
+    toast(g === 4 ? `Known · ${question.title}` : `Rusty · ${question.title}`, g === 4 ? 'Skipped for now; a quick refresher in about two months' : 'Back tomorrow for a proper go')
+    close(true)
   }
 
   const rate = async (g: Grade) => {
@@ -202,6 +213,18 @@ export function ReviewPanel({
             </span>
           )}
         </div>
+
+        {!card && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl bg-[#f5f6fb] p-3 pl-4">
+            <span className="mr-auto text-sm text-zinc-600">Already know this one? Skip it without solving.</span>
+            <button className="btn btn-sm" disabled={saving} onClick={() => markKnown(4)} title="Comes back in about two months">
+              Know it well
+            </button>
+            <button className="btn btn-sm" disabled={saving} onClick={() => markKnown(2)} title="Comes back tomorrow">
+              Seen it, rusty
+            </button>
+          </div>
+        )}
 
         <p className="mt-5 rounded-2xl border border-dashed border-zinc-300 p-4 text-[15px] text-zinc-700">{HOW_TO[question.track]}</p>
 

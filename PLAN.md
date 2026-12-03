@@ -168,13 +168,14 @@ Code map: `src/types.ts` · `src/data/` (seeds) · `src/db/db.ts` · `src/srs/sc
 
 **Problem:** 600+ questions is too many; a senior engineer shouldn't redo what they already know.
 
-- [x] **Quick check (calibration)** onboarding step: one representative question per chosen set, rated Never seen / Hard / Okay / Easy. Sets rated Easy are dropped from the plan (with a Keep option on the last step); answers become starting schedules without counting as today's work (`seedCalibration`: card only, no review row). The ready step shows how many weeks the plan takes at your pace.
+- [x] ~~Quick check onboarding step~~ replaced (2026-12-03, user feedback): new questions now have **Know it well** (back in ~2 months) and **Seen it, rusty** (back tomorrow) buttons in the question window. They schedule the question without using today's new slot, so the queue refills.
 - [x] **Target companies**: 47 companies from the community list [liquidslr/leetcode-company-wise-problems](https://github.com/liquidslr/leetcode-company-wise-problems) (top 50 per company, last 6 months, falling back to all time; companies with fewer than 10 questions skipped). `npm run companies` refreshes `src/data/companies.json`. Picking companies adds their questions to the plan and puts the most-asked first. 557 company-only LeetCode questions join only through targets. Picker in onboarding and Settings; company filter on Questions; "Asked at" logos on rows and in the review window.
-- [x] **Logos**: Simple Icons (CC0) where available, otherwise a lettered tile in the brand colour.
+- [x] **Logos**: Simple Icons (CC0) where available; the other 11 companies use their site favicon (saved to `public/companies/` by `npm run companies`).
 - [x] **AI-assisted coding track** (24): Hello Interview AI-coding fundamentals and 13 problem breakdowns, plus 5 of our own open-ended "work in a real repo with an AI" exercises (Senior+).
 - [x] **Source icons**: LeetCode / GitHub / CodeCrafters (Simple Icons) and GreatFrontEnd / Hello Interview / DataLemur favicons on the Open button, rows and pills.
 - [ ] The original request message was cut off after "lead codes icon should be there, that"; follow up on the rest.
-- [ ] Plans can still be large for Senior + several companies (~500); consider per-set caps for sets rated "Okay".
+- [ ] Plans can still be large for Senior + several companies (~500).
+- [ ] Proposed: weekly per-track targets instead of one daily number (see conversation 2026-12-03).
 
 ### Later / nice-to-have
 - [ ] PWA install + offline (vite-plugin-pwa)
