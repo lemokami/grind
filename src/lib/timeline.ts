@@ -63,7 +63,10 @@ export function buildPlan(questions: Question[], cards: Map<string, CardRecord>,
       const days = perWeek ? Math.max(1, Math.ceil((remaining * 7) / perWeek)) : 7
       if (pin && remaining > 0) {
         const start = parseDay(pin.start)
-        bars.push({ ...base, start, end: addDays(start, days), pinned: true })
+        const end = addDays(start, days)
+        bars.push({ ...base, start, end, pinned: true })
+        // Sets after a moved one queue up behind it, like a chain.
+        if (perWeek && end > cursor) cursor = end
         continue
       }
       const firstStarted = started ? new Date(Math.min(...startedDays)) : null

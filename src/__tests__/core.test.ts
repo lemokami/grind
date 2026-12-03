@@ -355,6 +355,14 @@ describe('goal, plan timeline and skipping', () => {
     expect(dsa.bars[1].start.getTime()).toBe(dsa.bars[0].end.getTime())
   })
 
+  it('moves later sets along when an earlier one is moved', async () => {
+    const { buildPlan } = await import('../lib/timeline')
+    const moved = { ...base, schedule: { 'dsa-blind75': { start: dayKey(addDays(NOW, 14)) } } }
+    const [b75, nc] = buildPlan(SEED_QUESTIONS, new Map(), moved, NOW).find((l) => l.track === 'dsa')!.bars
+    expect(dayKey(b75.start)).toBe(dayKey(addDays(NOW, 14)))
+    expect(nc.start.getTime()).toBe(b75.end.getTime())
+  })
+
   it('only gives new questions from sets that have started', () => {
     const fresh = buildToday(SEED_QUESTIONS, [], base, NOW).fresh
     expect(fresh.length).toBeGreaterThan(0)
