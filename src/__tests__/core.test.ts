@@ -377,3 +377,18 @@ describe('goal, plan timeline and skipping', () => {
     expect(tomorrow.map((q) => q.id)).toContain(skipped.id)
   })
 })
+
+describe('roadmap topics', () => {
+  it('puts every question in a topic that exists for its track', async () => {
+    const { topicOf, topicsFor } = await import('../lib/topics')
+    const { COMPANY_QUESTIONS } = await import('../data/companies')
+    const all = [...SEED_QUESTIONS, ...COMPANY_QUESTIONS(new Set(SEED_QUESTIONS.map((q) => q.id)))]
+    for (const q of all) expect(topicsFor(q.track).map((t) => t.id), `${q.id} → ${topicOf(q)}`).toContain(topicOf(q))
+  })
+  it('keeps curated DSA patterns as their own topics', async () => {
+    const { topicOf } = await import('../lib/topics')
+    const twoSum = SEED_QUESTIONS.find((q) => q.title === 'Two Sum')!
+    expect(topicOf(twoSum)).toBe('arrays-hashing')
+    expect(SEED_QUESTIONS.filter((q) => q.track === 'dsa' && topicOf(q) === 'trees').length).toBeGreaterThan(10)
+  })
+})

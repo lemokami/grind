@@ -10,6 +10,7 @@ import { DAILY_OPTIONS, formatDaily } from '../lib/goal'
 import { addDays, dayKey } from '../lib/dates'
 import { Link, useLocation } from 'react-router'
 import { toast } from '../components/Toast'
+import { Select } from '../components/Select'
 import { CompanyPicker } from '../components/Companies'
 import { ContributeLinks, DesignCredit } from '../components/Credit'
 import { Num } from '../components/Num'
@@ -167,24 +168,24 @@ export function SettingsPage({ data }: { data: AppData }) {
 
       <Section title="Reviews">
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block">
+          <div>
             <span className="label">Longest gap between reviews</span>
-            <select className="input mt-1 w-full" value={settings.maxIntervalDays} onChange={(e) => saveSettings({ maxIntervalDays: Number(e.target.value) })}>
-              {[30, 45, 60, 90, 180].map((d) => (
-                <option key={d} value={d}>
-                  {d} days
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block">
+            <Select className="mt-1" label="Longest gap between reviews" value={settings.maxIntervalDays} onChange={(v) => saveSettings({ maxIntervalDays: v })} options={[30, 45, 60, 90, 180].map((d) => ({ value: d, label: `${d} days` }))} />
+          </div>
+          <div>
             <span className="label">Target recall</span>
-            <select className="input mt-1 w-full" value={settings.desiredRetention} onChange={(e) => saveSettings({ desiredRetention: Number(e.target.value) })}>
-              <option value={0.85}>85%: fewer reviews</option>
-              <option value={0.9}>90%: balanced (default)</option>
-              <option value={0.93}>93%: more reviews</option>
-            </select>
-          </label>
+            <Select
+              className="mt-1"
+              label="Target recall"
+              value={settings.desiredRetention}
+              onChange={(v) => saveSettings({ desiredRetention: v })}
+              options={[
+                { value: 0.85, label: '85%: fewer reviews' },
+                { value: 0.9, label: '90%: balanced (default)' },
+                { value: 0.93, label: '93%: more reviews' },
+              ]}
+            />
+          </div>
           <label className="flex items-center gap-2 self-end text-sm">
             <input type="checkbox" className="size-4 accent-brand" checked={settings.hidePremium} onChange={(e) => saveSettings({ hidePremium: e.target.checked })} />
             Hide premium (paid) questions from new picks
@@ -208,22 +209,22 @@ export function SettingsPage({ data }: { data: AppData }) {
           <button className="btn btn-primary" onClick={() => downloadBackup()}>
             Download backup (.json)
           </button>
-          <label className="ml-2 flex items-center gap-2 text-sm">
+          <div className="ml-2 flex items-center gap-2 text-sm">
             <span className="label">Remind every</span>
-            <select className="input" value={settings.backupIntervalDays} onChange={(e) => saveSettings({ backupIntervalDays: Number(e.target.value) })}>
-              {[3, 5, 7].map((d) => (
-                <option key={d} value={d}>
-                  {d} days
-                </option>
-              ))}
-            </select>
-          </label>
+            <Select className="w-28" label="Backup reminder" value={settings.backupIntervalDays} onChange={(v) => saveSettings({ backupIntervalDays: v })} options={[3, 5, 7].map((d) => ({ value: d, label: `${d} days` }))} />
+          </div>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-dashed border-zinc-300 pt-4">
-          <select className="input" value={mode} onChange={(e) => setMode(e.target.value as ImportMode)} aria-label="Import mode">
-            <option value="merge">Merge (keep newest per question)</option>
-            <option value="replace">Replace everything</option>
-          </select>
+          <Select<ImportMode>
+            className="w-72 max-w-full"
+            label="Import mode"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: 'merge', label: 'Merge (keep newest per question)' },
+              { value: 'replace', label: 'Replace everything' },
+            ]}
+          />
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
           <button className="btn" onClick={() => fileRef.current?.click()}>
             Import backup…
