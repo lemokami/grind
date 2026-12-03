@@ -22,7 +22,7 @@ npm run companies  # refresh company question lists
 
 ## Design inspiration
 
-The visual design (dashboard layout, lime / violet / black palette, dashed stat cards) is inspired by [Edu.ai · AI Co-Teacher for K-12 lesson planning](https://dribbble.com/shots/27746307-Edu-ai-AI-Co-Teacher-for-K-12-lesson-planning) by [Nizam](https://dribbble.com/Nizamudesign) on Dribbble. Grind's layout and code are its own; the shot was a style reference.
+The visual design (dashboard layout, lime / violet / black palette, dashed stat cards) is inspired by [Edu.ai · AI Co-Teacher for K-12 lesson planning](https://dribbble.com/shots/27746307-Edu-ai-AI-Co-Teacher-for-K-12-lesson-planning) by [Nizam](https://dribbble.com/Nizamudesign) on Dribbble. Grind's layout and code are its own; the shot was a style reference. The Plan timeline is inspired by [Project Timeline](https://dribbble.com/shots/25349682-Project-Timeline) on Dribbble.
 
 ## Contributing
 

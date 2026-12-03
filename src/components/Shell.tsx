@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
-import { ArrowUpRight, BookOpen, Building2, ChartColumn, ChevronDown, Flame, LayoutGrid, PanelLeft, Search, Settings as SettingsIcon, Zap } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Building2, CalendarRange, ChartColumn, ChevronDown, Flame, LayoutGrid, PanelLeft, Search, Settings as SettingsIcon, Zap } from 'lucide-react'
 import type { AppData } from '../hooks/useAppData'
 import { LEVELS, TRACKS } from '../types'
 import { planOf } from '../data/sets'
@@ -62,6 +62,7 @@ function Sidebar({ data, dueCount }: { data: AppData; dueCount: number }) {
       </div>
       <nav className="space-y-1.5">
         <NavItem to="/" icon={<LayoutGrid className="size-4" />} label="Today" badge={dueCount} />
+        <NavItem to="/plan" icon={<CalendarRange className="size-4" />} label="Plan" />
         <NavItem to="/browse" icon={<BookOpen className="size-4" />} label="Questions" />
         <NavItem to="/companies" icon={<Building2 className="size-4" />} label="Companies" />
         <NavItem to="/stats" icon={<ChartColumn className="size-4" />} label="Stats" />
@@ -273,6 +274,9 @@ function Topbar({ data, due, fresh }: { data: AppData; due: number; fresh: numbe
       <button className="press flex size-14 shrink-0 items-center justify-center rounded-2xl bg-white sm:hidden" onClick={() => navigate('/browse?focus=1')} aria-label="Search questions">
         <Search className="size-5" />
       </button>
+      <button className="press order-last flex size-14 shrink-0 items-center justify-center rounded-2xl bg-white sm:hidden" onClick={() => navigate('/settings')} aria-label="Settings">
+        <SettingsIcon className="size-5" />
+      </button>
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
         <TimerPill data={data} />
         <span className="hidden h-14 items-center gap-2.5 rounded-2xl bg-white px-4 text-[15px] font-medium 2xl:flex">
@@ -298,10 +302,10 @@ function Topbar({ data, due, fresh }: { data: AppData; due: number; fresh: numbe
 function MobileNav() {
   const items = [
     { to: '/', label: 'Today' },
+    { to: '/plan', label: 'Plan' },
     { to: '/browse', label: 'Questions' },
     { to: '/companies', label: 'Companies' },
     { to: '/stats', label: 'Stats' },
-    { to: '/settings', label: 'Settings' },
   ]
   return (
     <nav className="flex gap-0.5 overflow-x-auto rounded-2xl bg-white p-1.5 sm:gap-1 lg:hidden">

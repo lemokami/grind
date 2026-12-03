@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import type { CardRecord, Question, Settings } from '../types'
 import { RATING_LABELS } from '../types'
 import { previewIntervals, type Grade } from '../srs/scheduler'
-import { rateQuestion, saveNotes, seedCalibration } from '../lib/actions'
+import { rateQuestion, saveNotes, seedCalibration, skipToTomorrow, unskip } from '../lib/actions'
 import { daysBetween, formatInterval, startOfDay } from '../lib/dates'
 import { toast } from './Toast'
 import { createPortal } from 'react-dom'
-import { ExternalLink, Pause, Play, RotateCcw, Timer as TimerIcon, X } from 'lucide-react'
+import { ExternalLink, Pause, Play, RotateCcw, SkipForward, Timer as TimerIcon, X } from 'lucide-react'
 import { clearTimer, formatClock, useQuestionTimer } from '../lib/timer'
 import { QuestionMeta, TrackBadge, cx, trackOf } from './bits'
 import { AskedAt } from './Companies'
@@ -212,6 +212,18 @@ export function ReviewPanel({
               Reviewed {card.reviews}× · last {card.lastReviewedAt.toLocaleDateString()}
             </span>
           )}
+          <button
+            className="btn ml-auto h-12 border-transparent px-3 text-zinc-600 hover:text-ink"
+            disabled={saving}
+            onClick={() => {
+              skipToTomorrow(question.id)
+              toast('Moved to tomorrow', question.title, { label: 'Undo', onClick: () => unskip(question.id) })
+              close(false)
+            }}
+            title="Not today. It comes back first thing tomorrow."
+          >
+            <SkipForward className="size-4" /> Skip to tomorrow
+          </button>
         </div>
 
         {!card && (

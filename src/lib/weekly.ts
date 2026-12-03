@@ -13,9 +13,9 @@ export const WEEKLY_DEFAULTS: Record<Level, WeeklyTargets> = {
 
 export const MAX_PER_WEEK = 21
 
-/** Weekly targets in effect: the user's numbers (or level defaults), zero for tracks not in the plan. */
-export function weeklyOf(settings: Pick<Settings, 'weekly' | 'level'>, planTracks: Track[]): WeeklyTargets {
-  const base = { ...WEEKLY_DEFAULTS[settings.level], ...(settings.weekly ?? {}) }
+/** Weekly targets in effect: the user's own numbers, or worked out from their time a day. Zero for tracks not in the plan. */
+export function weeklyOf(settings: Pick<Settings, 'weekly' | 'level'> & { dailyMinutes?: number }, planTracks: Track[]): WeeklyTargets {
+  const base = settings.weekly ? { ...WEEKLY_DEFAULTS[settings.level], ...settings.weekly } : paceFor(settings.level, planTracks, settings.dailyMinutes ?? 60)
   const on = new Set(planTracks)
   return Object.fromEntries(TRACKS.map((t) => [t.id, on.has(t.id) ? base[t.id] ?? 0 : 0])) as WeeklyTargets
 }
@@ -81,3 +81,40 @@ export function formatHours(min: number) {
   const m = Math.round((min % 60) / 15) * 15
   return m === 60 ? `${h + 1}h` : m ? `${h}h ${m}m` : `${h}h`
 }
+
+/** Share of your daily time kept free for reviews of earlier questions. */
+export const REVIEW_SHARE = 0.35
+
+
+/**
+ * Turn "this much time a day" into new questions a week per track. The time left after
+ * reviews is shared out in the level's mix (Sainte-Laguë, so small tracks still get a turn),
+ * and a track only gets a question if its time fits. Little time means some tracks pause.
+ */
+export function paceFor(level: Level, tracks: Track[], dailyMinutes: number): WeeklyTargets {
+  const out = Object.fromEntries(TRACKS.map((t) => [t.id, 0])) as WeeklyTargets
+  const mix = WEEKLY_DEFAULTS[level]
+  let budget = Math.round(dailyMinutes * 7 * (1 - REVIEW_SHARE))
+  const open = new Set(TRACKS.filter((t) => tracks.includes(t.id) && mix[t.id] > 0).map((t) => t.id))
+  while (open.size) {
+    let best: Track | null = null
+    let bestQ = -1
+    for (const t of TRACKS) {
+      if (!open.has(t.id)) continue
+      const q = mix[t.id] / (2 * out[t.id] + 1)
+      if (q > bestQ) {
+        bestQ = q
+        best = t.id
+      }
+    }
+    const minutes = TRACKS.find((t) => t.id === best)!.minutes
+    if (minutes > budget || out[best!] >= MAX_PER_WEEK) {
+      open.delete(best!)
+      continue
+    }
+    out[best!]++
+    budget -= minutes
+  }
+  return out
+}
+

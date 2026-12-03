@@ -1,6 +1,7 @@
 import { db, getSettings, saveSettings } from '../db/db'
 import { applyReview, type ReviewInput } from '../srs/scheduler'
 import type { Question } from '../types'
+import { addDays, dayKey, startOfDay } from './dates'
 
 export async function rateQuestion(input: ReviewInput, now = new Date()) {
   const settings = await getSettings()
@@ -64,4 +65,20 @@ export async function seedCalibration(answers: { questionId: string; grade: 2 | 
     cards.push({ ...card, known: true })
   }
   await db.cards.bulkPut(cards)
+}
+
+/** Push a question to tomorrow: it leaves today's queue and comes back first thing tomorrow. */
+export async function skipToTomorrow(questionId: string, now = new Date()) {
+  const s = await getSettings()
+  const today = dayKey(now)
+  const snoozed = Object.fromEntries(Object.entries(s.snoozed ?? {}).filter(([, until]) => until > today))
+  snoozed[questionId] = dayKey(addDays(startOfDay(now), 1))
+  await saveSettings({ snoozed })
+}
+
+export async function unskip(questionId: string) {
+  const s = await getSettings()
+  const snoozed = { ...(s.snoozed ?? {}) }
+  delete snoozed[questionId]
+  await saveSettings({ snoozed })
 }

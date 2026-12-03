@@ -5,6 +5,7 @@ interface ToastItem {
   id: number
   title: string
   body?: string
+  action?: { label: string; onClick: () => void }
   closing?: boolean
 }
 
@@ -17,9 +18,9 @@ function emit() {
 }
 
 /** Show a short confirmation at the bottom of the screen. */
-export function toast(title: string, body?: string) {
+export function toast(title: string, body?: string, action?: { label: string; onClick: () => void }) {
   const id = nextId++
-  items = [...items.slice(-2), { id, title, body }]
+  items = [...items.slice(-2), { id, title, body, action }]
   emit()
   setTimeout(() => {
     items = items.map((t) => (t.id === id ? { ...t, closing: true } : t))
@@ -28,7 +29,7 @@ export function toast(title: string, body?: string) {
       items = items.filter((t) => t.id !== id)
       emit()
     }, 200)
-  }, 2600)
+  }, action ? 5000 : 2600)
 }
 
 export function Toaster() {
@@ -54,6 +55,18 @@ export function Toaster() {
             <span className="block text-sm font-semibold">{t.title}</span>
             {t.body && <span className="block text-xs text-white/65">{t.body}</span>}
           </span>
+          {t.action && (
+            <button
+              className="press ml-2 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-semibold hover:bg-white/20"
+              onClick={() => {
+                t.action!.onClick()
+                items = items.filter((x) => x.id !== t.id)
+                emit()
+              }}
+            >
+              {t.action.label}
+            </button>
+          )}
         </div>
       ))}
     </div>

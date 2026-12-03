@@ -115,7 +115,9 @@ To refresh the content, re-pull the lists, edit the TS files, and bump `SEED_VER
 ## 7. Screens
 
 Today · Browse (filters: track, level, list, status, search; actions: start/review now, hide, reset, delete custom) · Stats (streak, 26-week heatmap, 14-day load, per-track and per-list progress) · Settings (level, tracks, load, retention, backup/restore, reset everything).
-Design inspiration: [Edu.ai · AI Co-Teacher for K-12 lesson planning](https://dribbble.com/shots/27746307-Edu-ai-AI-Co-Teacher-for-K-12-lesson-planning) by [Nizam](https://dribbble.com/Nizamudesign) on Dribbble (credited in the README, Settings and onboarding).
+Design inspiration: [Edu.ai · AI Co-Teacher for K-12 lesson planning](https://dribbble.com/shots/27746307-Edu-ai-AI-Co-Teacher-for-K-12-lesson-planning) by [Nizam](https://dribbble.com/Nizamudesign) on Dribbble (credited in the README, Settings and onboarding). Plan timeline: [Project Timeline](https://dribbble.com/shots/25349682-Project-Timeline) on Dribbble (credited on the Plan page).
+
+Goal-based plan (Dec 2026): onboarding asks interview date, level, time a day and companies; the weekly pace is worked out from the time (about a third kept for reviews, tracks pause when time is short). The Plan page lays each track's question sets out over time; dragging a set changes when it opens, and only open sets give new questions. Any question can be skipped to tomorrow.
 
 Light theme in a dashboard style (lime / violet / black on a lavender-gray canvas, Geist font). Works on mobile. The Today page has a sidebar, top bar with search (⌘K), stat cards, your queue (Today / This week / Up next), week at a glance, a focus suggestion based on Again/Hard ratings, and per-track progress.
 

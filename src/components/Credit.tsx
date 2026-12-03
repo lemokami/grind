@@ -18,6 +18,21 @@ export function DesignCredit({ className }: { className?: string }) {
   )
 }
 
+export const TIMELINE_SHOT = 'https://dribbble.com/shots/25349682-Project-Timeline'
+
+/** Credit for the Plan timeline's design reference. */
+export function TimelineCredit({ className }: { className?: string }) {
+  return (
+    <span className={className}>
+      Timeline inspired by{' '}
+      <a className="underline underline-offset-2 hover:text-ink" href={TIMELINE_SHOT} target="_blank" rel="noopener noreferrer">
+        Project Timeline
+      </a>{' '}
+      on Dribbble
+    </span>
+  )
+}
+
 export const REPO_URL = 'https://github.com/lemokami/grind'
 export const SUGGEST_URL = 'https://github.com/lemokami/grind/issues/new?template=question.yml'
 export const BUG_URL = 'https://github.com/lemokami/grind/issues/new?template=bug.yml'

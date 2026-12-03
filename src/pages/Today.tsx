@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { format, startOfWeek } from 'date-fns'
-import { ArrowUp, ArrowUpRight, Check, ChevronRight, Clock, Plus, Sparkles } from 'lucide-react'
+import { ArrowUp, ArrowUpRight, Check, ChevronRight, Clock, Plus, SkipForward, Sparkles } from 'lucide-react'
+import { skipToTomorrow, unskip } from '../lib/actions'
+import { toast } from '../components/Toast'
 import type { AppData } from '../hooks/useAppData'
 import type { CardRecord, Question } from '../types'
 import { TRACKS } from '../types'
 import { planOf } from '../data/sets'
 import { buildToday, eligibleNew, projectWeek } from '../lib/queue'
 import { hasTimer } from '../lib/timer'
+import { daysToInterview } from '../lib/goal'
 import { thisWeekTargets, weeklyOf, weeklyTotal } from '../lib/weekly'
 import { reviewsByDay, streak } from '../lib/stats'
 import { addDays, dayKey, daysBetween, startOfDay } from '../lib/dates'
@@ -83,7 +86,8 @@ export function Today({ data }: { data: AppData }) {
   const doneToday = queue.reviewedToday
   const startedThisWeek = cards.filter((c) => c.introducedAt >= weekStart && !c.known).length
   // Counted from the day you joined, so a midweek start isn't measured against a full week.
-  const weekly = thisWeekTargets(weeklyOf(settings, planOf(settings).tracks), settings, now)
+  const fullWeekly = weeklyOf(settings, planOf(settings).tracks)
+  const weekly = thisWeekTargets(fullWeekly, settings, now)
   const weekTarget = weeklyTotal(weekly)
   const doneThisWeekByTrack = new Map<string, number>()
   for (const c of cards) {
@@ -114,7 +118,7 @@ export function Today({ data }: { data: AppData }) {
       ])
     }
     const planned = new Set(week.flatMap((d) => d.fresh.map((q) => q.id)))
-    return eligibleNew(questions, cardById, settings)
+    return eligibleNew(questions, cardById, settings, now, { includeUpcoming: true })
       .filter((q) => !planned.has(q.id))
       .slice(0, 8)
       .map((question) => ({ question, lead: trackOf(question.track).code, status: { label: 'Later', tone: 'neutral' as Tone } }))
@@ -150,11 +154,16 @@ export function Today({ data }: { data: AppData }) {
     const qs = questions.filter((q) => q.track === t.id && plan.has(q))
     const started = qs.filter((q) => cardById.has(q.id)).length
     const due = queue.due.filter((x) => x.question.track === t.id).length
-    return { ...t, total: qs.length, started, due, weekDone: doneThisWeekByTrack.get(t.id) ?? 0, weekTarget: weekly[t.id] }
+    return { ...t, total: qs.length, started, due, weekDone: doneThisWeekByTrack.get(t.id) ?? 0, weekTarget: weekly[t.id], perWeek: fullWeekly[t.id] }
   })
   const lastBackupDays = settings.lastBackupAt ? daysBetween(new Date(settings.lastBackupAt), now) : null
 
   const open = openId ? questionById.get(openId) : undefined
+  const interviewIn = daysToInterview(settings, now)
+  const skip = (q: Question) => {
+    skipToTomorrow(q.id)
+    toast('Moved to tomorrow', q.title, { label: 'Undo', onClick: () => unskip(q.id) })
+  }
 
   return (
     <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
@@ -168,6 +177,7 @@ export function Today({ data }: { data: AppData }) {
                 {settings.name.trim() ? `, ${settings.name.trim().split(' ')[0]}` : ''}
               </h1>
               <p className="mt-1 text-zinc-600">
+                {interviewIn != null && interviewIn >= 0 ? `${interviewIn === 0 ? 'Interview day. Good luck!' : `Interview in ${interviewIn} ${interviewIn === 1 ? 'day' : 'days'}.`} ` : ''}
                 {minutesThisWeek > 0 ? `You've logged ${fmtMinutes(minutesThisWeek)} this week. ` : ''}
                 {remaining > 0 ? `${queue.due.length} ${queue.due.length === 1 ? 'review' : 'reviews'} and ${queue.fresh.length} new ${queue.fresh.length === 1 ? 'question are' : 'questions are'} ready for today.` : 'You are done for today. Nice work.'}
               </p>
@@ -274,7 +284,7 @@ export function Today({ data }: { data: AppData }) {
               </li>
             )}
             {rows.map((r, i) => (
-              <li key={r.question.id} className="enter" style={stagger(Math.min(i, 8))}>
+              <li key={r.question.id} className="enter group/row relative" style={stagger(Math.min(i, 8))}>
                 <button onClick={() => setOpenId(r.question.id)} className="press group row flex w-full items-center gap-4 px-4 py-3.5 text-left hover:bg-[#eef0f8] sm:px-5">
                   <span className="w-12 shrink-0 text-[17px] font-semibold">{r.lead}</span>
                   <span className="min-w-0 flex-1">
@@ -292,10 +302,21 @@ export function Today({ data }: { data: AppData }) {
                   <span className="hidden w-24 sm:block">
                     <Pill tone={r.status.tone}>{r.status.label}</Pill>
                   </span>
+                  {tab === 'today' && <span className="w-9 shrink-0" aria-hidden />}
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white transition-colors duration-200 group-hover:bg-ink group-hover:text-white">
                     <ChevronRight className="size-4 transition-transform duration-200 ease-snappy group-hover:translate-x-0.5" />
                   </span>
                 </button>
+                {tab === 'today' && (
+                  <button
+                    className="press absolute right-[68px] top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-xl text-zinc-500 opacity-0 transition-opacity duration-150 group-hover/row:opacity-100 hover:bg-white hover:text-ink focus-visible:opacity-100 sm:right-[72px] [@media(hover:none)]:opacity-100"
+                    onClick={() => skip(r.question)}
+                    title="Skip to tomorrow"
+                    aria-label={`Skip ${r.question.title} to tomorrow`}
+                  >
+                    <SkipForward className="size-4" />
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -397,7 +418,7 @@ export function Today({ data }: { data: AppData }) {
                       <div>
                         <p className="font-semibold">{t.short}</p>
                         <p className="text-sm text-zinc-500">
-                          {t.weekTarget ? `${Math.min(t.weekDone, t.weekTarget)} of ${t.weekTarget} new this week` : 'Paused this week'}
+                          {t.weekTarget ? `${Math.min(t.weekDone, t.weekTarget)} of ${t.weekTarget} new this week` : t.perWeek ? 'Starts next week' : 'Paused'}
                           {t.due ? ` · ${t.due} due` : ''}
                         </p>
                       </div>

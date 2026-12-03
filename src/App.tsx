@@ -5,6 +5,7 @@ import { Today } from './pages/Today'
 import { Browse } from './pages/Browse'
 import { Stats } from './pages/Stats'
 import { CompaniesPage } from './pages/CompaniesPage'
+import { PlanPage } from './pages/Plan'
 import { SettingsPage } from './pages/Settings'
 import { BackupBanner } from './components/BackupBanner'
 import { Shell } from './components/Shell'
@@ -29,6 +30,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Today data={data} />} />
           <Route path="/browse" element={<BrowseRoute data={data} />} />
+          <Route path="/plan" element={<PlanPage data={data} />} />
           <Route path="/companies" element={<CompaniesPage data={data} />} />
           <Route path="/stats" element={<Stats data={data} />} />
           <Route path="/settings" element={<SettingsPage data={data} />} />

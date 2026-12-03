@@ -330,3 +330,50 @@ describe('search and week targets', () => {
     expect(joinedThu).toBeGreaterThan(0)
   })
 })
+
+describe('goal, plan timeline and skipping', () => {
+  const base: Settings = { ...settings, createdAt: '2026-01-01T00:00:00Z', weekly: null, sets: ['dsa-blind75', 'dsa-neetcode', 'sql-50'] }
+
+  it('works out the pace from time a day, and pauses tracks when time is short', async () => {
+    const { paceFor, weeklyMinutes, weeklyTotal, REVIEW_SHARE } = await import('../lib/weekly')
+    const all: Track[] = ['dsa', 'frontend', 'javascript', 'backend', 'ai', 'sql', 'system-design', 'lld']
+    for (const m of [30, 60, 120, 180]) {
+      const w = paceFor('senior', all, m)
+      expect(weeklyMinutes(w)).toBeLessThanOrEqual(m * 7 * (1 - REVIEW_SHARE))
+    }
+    expect(weeklyTotal(paceFor('senior', all, 120))).toBeGreaterThan(weeklyTotal(paceFor('senior', all, 60)))
+    expect(paceFor('senior', all, 30).dsa).toBeGreaterThan(0)
+    expect(Object.values(paceFor('senior', all, 30)).filter((n) => n === 0).length).toBeGreaterThan(0)
+  })
+
+  it('lays sets out one after another per track, starting today', async () => {
+    const { buildPlan } = await import('../lib/timeline')
+    const lanes = buildPlan(SEED_QUESTIONS, new Map(), base, NOW)
+    const dsa = lanes.find((l) => l.track === 'dsa')!
+    expect(dsa.bars.map((b) => b.id)).toEqual(['dsa-blind75', 'dsa-neetcode'])
+    expect(dayKey(dsa.bars[0].start)).toBe(dayKey(NOW))
+    expect(dsa.bars[1].start.getTime()).toBe(dsa.bars[0].end.getTime())
+  })
+
+  it('only gives new questions from sets that have started', () => {
+    const fresh = buildToday(SEED_QUESTIONS, [], base, NOW).fresh
+    expect(fresh.length).toBeGreaterThan(0)
+    expect(fresh.filter((q) => q.track === 'dsa').every((q) => q.set === 'dsa-blind75')).toBe(true)
+    // Park Blind 75 for later: DSA has nothing open today, NeetCode moved to today opens instead.
+    const moved = { ...base, schedule: { 'dsa-blind75': { start: dayKey(addDays(NOW, 30)) }, 'dsa-neetcode': { start: dayKey(NOW) } } }
+    const after = buildToday(SEED_QUESTIONS, [], moved, NOW).fresh.filter((q) => q.track === 'dsa')
+    expect(after.length).toBeGreaterThan(0)
+    expect(after.every((q) => q.set === 'dsa-neetcode')).toBe(true)
+  })
+
+  it('skips a question to tomorrow without refilling today', () => {
+    const first = buildToday(SEED_QUESTIONS, [], base, NOW).fresh
+    const skipped = first[0]
+    const s2 = { ...base, snoozed: { [skipped.id]: dayKey(addDays(NOW, 1)) } }
+    const today2 = buildToday(SEED_QUESTIONS, [], s2, NOW).fresh
+    expect(today2.map((q) => q.id)).not.toContain(skipped.id)
+    expect(today2.length).toBe(first.length - 1)
+    const tomorrow = buildToday(SEED_QUESTIONS, [], s2, addDays(NOW, 1)).fresh
+    expect(tomorrow.map((q) => q.id)).toContain(skipped.id)
+  })
+})

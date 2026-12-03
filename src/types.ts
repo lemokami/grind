@@ -89,6 +89,14 @@ export interface Settings {
   sets: string[] | null
   /** Target companies (ids from data/companies.json). Their questions join the plan, most-asked first. */
   companies: string[]
+  /** Interview day (yyyy-MM-dd), or null for no date. */
+  interviewDate: string | null
+  /** Time a day the user said they have, in minutes. The weekly pace is worked out from it. */
+  dailyMinutes: number
+  /** Question sets the user moved on the Plan timeline: set id → start day (yyyy-MM-dd). Others are laid out automatically. */
+  schedule: Record<string, { start: string }>
+  /** Questions skipped until a later day: question id → first day (yyyy-MM-dd) they can come back. */
+  snoozed: Record<string, string>
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -108,6 +116,10 @@ export const DEFAULT_SETTINGS: Settings = {
   hiddenIds: [],
   sets: null,
   companies: [],
+  interviewDate: null,
+  dailyMinutes: 60,
+  schedule: {},
+  snoozed: {},
 }
 
 export const RATING_LABELS: Record<1 | 2 | 3 | 4, string> = { 1: 'Again', 2: 'Hard', 3: 'Good', 4: 'Easy' }

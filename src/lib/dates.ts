@@ -19,3 +19,9 @@ export function formatInterval(days: number): string {
 }
 
 export { addDays, startOfDay }
+
+/** Local midnight of a yyyy-MM-dd day key. */
+export function parseDay(key: string): Date {
+  const [y, m, d] = key.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}

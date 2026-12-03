@@ -3,6 +3,7 @@ import { TRACKS } from '../types'
 import { planOf } from '../data/sets'
 import { companyScore } from '../data/companies'
 import { addDays, dayKey, endOfToday, startOfDay } from './dates'
+import { buildPlan, setStarts } from './timeline'
 import { TRACK_PHASE, dailyCap, joinedDayIndex, owedBy, weekDayIndex, weekStartOf, weeklyOf } from './weekly'
 
 export interface TodayQueue {
@@ -12,14 +13,23 @@ export interface TodayQueue {
   reviewedToday: number
 }
 
-/** Questions the user can be given as "new", in curated order per track. */
-export function eligibleNew(questions: Question[], cards: Map<string, CardRecord>, settings: Settings): Question[] {
+/**
+ * Questions the user can be given as "new": in the plan, not started, not hidden or skipped.
+ * Ordered by when their set opens on the Plan timeline, then target-company frequency, then
+ * curated order. Sets that haven't opened yet are left out unless `includeUpcoming`.
+ */
+export function eligibleNew(questions: Question[], cards: Map<string, CardRecord>, settings: Settings, now = new Date(), { includeUpcoming = false } = {}): Question[] {
   const hidden = new Set(settings.hiddenIds)
+  const snoozed = settings.snoozed ?? {}
   const plan = planOf(settings)
+  const today = dayKey(now)
+  const todayStart = startOfDay(now)
+  const starts = setStarts(buildPlan(questions, cards, settings, now))
+  const opensAt = (q: Question) => (q.set && starts.get(q.set)) || todayStart
+  const companies = settings.companies ?? []
   return questions
-    .filter((q) => plan.has(q) && !cards.has(q.id) && !hidden.has(q.id))
-    // Target-company questions first (most asked first), then curated order.
-    .sort((a, b) => companyScore(b, settings.companies ?? []) - companyScore(a, settings.companies ?? []) || a.order - b.order)
+    .filter((q) => plan.has(q) && !cards.has(q.id) && !hidden.has(q.id) && !((snoozed[q.id] ?? '') > today) && (includeUpcoming || opensAt(q) <= todayStart))
+    .sort((a, b) => Math.max(opensAt(a).getTime(), todayStart.getTime()) - Math.max(opensAt(b).getTime(), todayStart.getTime()) || opensAt(a).getTime() - opensAt(b).getTime() || companyScore(b, companies) - companyScore(a, companies) || a.order - b.order)
 }
 
 /** Round-robin across enabled tracks; the starting track rotates daily so no track always goes first. */
@@ -52,8 +62,10 @@ export function buildToday(questions: Question[], cardList: CardRecord[], settin
   const today = dayKey(now)
   const cutoff = endOfToday(now)
 
+  const snoozed = settings.snoozed ?? {}
+  const isSnoozed = (id: string) => (snoozed[id] ?? '') > today
   const due = cardList
-    .filter((c) => c.due < cutoff && !hidden.has(c.questionId) && dayKey(c.lastReviewedAt) !== today)
+    .filter((c) => c.due < cutoff && !hidden.has(c.questionId) && !isSnoozed(c.questionId) && dayKey(c.lastReviewedAt) !== today)
     .map((card) => ({ card, question: byId.get(card.questionId)! }))
     .filter((x) => x.question && plan.has(x.question))
     .sort((a, b) => a.card.due.getTime() - b.card.due.getTime())
@@ -81,9 +93,15 @@ export function buildToday(questions: Question[], cardList: CardRecord[], settin
   // started today were still new, then drop the ones already started.
   const notStartedBeforeToday = new Map([...cards].filter(([id]) => !startedToday.has(id)))
   const byTrack = new Map<Track, Question[]>()
-  for (const q of eligibleNew(questions, notStartedBeforeToday, settings)) {
+  for (const q of eligibleNew(questions, notStartedBeforeToday, settings, now)) {
     if (!byTrack.has(q.track)) byTrack.set(q.track, [])
     byTrack.get(q.track)!.push(q)
+  }
+  // New questions skipped to a later day still use up today's share (they come back tomorrow).
+  const skippedTodayByTrack = new Map<Track, number>()
+  for (const id of Object.keys(snoozed)) {
+    const q = byId.get(id)
+    if (q && isSnoozed(id) && !cards.has(id)) skippedTodayByTrack.set(q.track, (skippedTodayByTrack.get(q.track) ?? 0) + 1)
   }
   const perTrack: Question[][] = []
   const leftByTrack = new Map<Track, number>()
@@ -94,7 +112,7 @@ export function buildToday(questions: Question[], cardList: CardRecord[], settin
     if (!want) continue
     perTrack.push((byTrack.get(t.id) ?? []).slice(0, want))
     // Anything started today in this track (even from Questions) uses up today's share.
-    leftByTrack.set(t.id, Math.max(0, want - (startedTodayByTrack.get(t.id) ?? 0)))
+    leftByTrack.set(t.id, Math.max(0, want - (startedTodayByTrack.get(t.id) ?? 0) - (skippedTodayByTrack.get(t.id) ?? 0)))
   }
   // Interleave tracks so the list mixes subjects, then drop what's already started (order stays put).
   const mixed: Question[] = []
