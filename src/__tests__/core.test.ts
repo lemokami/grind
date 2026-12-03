@@ -94,10 +94,34 @@ const q = (id: string, track: Track, order: number, extra: Partial<Question> = {
 describe('daily queue', () => {
   const qs = [q('d1', 'dsa', 0), q('d2', 'dsa', 1), q('d3', 'dsa', 2), q('s1', 'sql', 0), q('h1', 'system-design', 0), q('st', 'dsa', 3, { level: 'staff', set: 'dsa-hards' }), q('p', 'sql', 1, { premium: true })]
 
-  it('rotates new questions across tracks with a global limit', () => {
-    const t = buildToday(qs, [], { ...settings, newPerDay: 3, tracks: ['dsa', 'sql', 'system-design'] }, NOW)
-    expect(t.fresh).toHaveLength(3)
-    expect(new Set(t.fresh.map((x) => x.track)).size).toBe(3)
+  // NOW is Wednesday 2 Dec 2026 (third day of a Monday-start week).
+  const wk = (weekly: Settings['weekly']): Settings => ({ ...settings, createdAt: '2026-01-01T00:00:00Z', weekly })
+  const ZERO = { dsa: 0, frontend: 0, javascript: 0, backend: 0, ai: 0, sql: 0, 'system-design': 0, lld: 0 }
+
+  it('spreads each track’s weekly target across the week', () => {
+    // 7/week = 1 a day; by Wednesday 3 are owed, capped at 2 for one day.
+    expect(buildToday(qs, [], wk({ ...ZERO, dsa: 7 }), NOW).fresh.map((x) => x.track)).toEqual(['dsa', 'dsa'])
+    // 1/week lands on Sunday, so nothing on Wednesday...
+    expect(buildToday(qs, [], wk({ ...ZERO, 'system-design': 1 }), NOW).fresh).toHaveLength(0)
+    // ...and it shows up on Sunday.
+    expect(buildToday(qs, [], wk({ ...ZERO, 'system-design': 1 }), new Date('2026-12-06T10:00:00')).fresh.map((x) => x.id)).toEqual(['h1'])
+  })
+
+  it('mixes tracks and skips tracks set to zero', () => {
+    const t = buildToday(qs, [], wk({ ...ZERO, dsa: 7, sql: 7 }), NOW)
+    expect(t.fresh.map((x) => x.track)).toEqual(['dsa', 'sql', 'dsa', 'sql'].slice(0, t.fresh.length))
+    expect(t.fresh.some((x) => x.track === 'system-design')).toBe(false)
+  })
+
+  it('counts the first week from the day you joined', () => {
+    const joinedToday = { ...wk({ ...ZERO, dsa: 7 }), createdAt: NOW.toISOString() }
+    expect(buildToday(qs, [], joinedToday, NOW).fresh).toHaveLength(1)
+  })
+
+  it('does not count questions marked as known toward the week', async () => {
+    const known = { ...(await applyReview(undefined, { questionId: 'd1', grade: 4 }, settings, addDays(NOW, -1))).card, known: true }
+    const t = buildToday(qs, [known], wk({ ...ZERO, dsa: 7 }), NOW)
+    expect(t.fresh.map((x) => x.id)).toEqual(['d2', 'd3'])
   })
 
   it('fills from remaining tracks when one runs out', () => {
@@ -106,7 +130,7 @@ describe('daily queue', () => {
   })
 
   it('respects selected sets, premium and hidden filters', () => {
-    const t = buildToday(qs, [], { ...settings, level: 'junior', newPerDay: 20, hidePremium: true, hiddenIds: ['d2'] }, NOW)
+    const t = buildToday(qs, [], { ...wk({ ...ZERO, dsa: 21, sql: 21 }), level: 'junior', hidePremium: true, hiddenIds: ['d2'] }, NOW)
     const ids = t.fresh.map((x) => x.id)
     expect(ids).not.toContain('st')
     expect(ids).not.toContain('p')
@@ -114,7 +138,7 @@ describe('daily queue', () => {
   })
 
   it("keeps today's remaining picks stable after starting one", async () => {
-    const s = { ...settings, newPerDay: 3, tracks: ['dsa', 'sql', 'system-design'] as Track[] }
+    const s = wk({ ...ZERO, dsa: 7, sql: 7 })
     const before = buildToday(qs, [], s, NOW).fresh.map((x) => x.id)
     const started = (await applyReview(undefined, { questionId: before[0], grade: 3 }, settings, NOW)).card
     const after = buildToday(qs, [started], s, NOW).fresh.map((x) => x.id)
@@ -124,7 +148,7 @@ describe('daily queue', () => {
   it('counts new questions started today against the limit and lists due reviews', async () => {
     const started = (await applyReview(undefined, { questionId: 'd1', grade: 3 }, settings, NOW)).card
     const old = { ...(await applyReview(undefined, { questionId: 's1', grade: 3 }, settings, addDays(NOW, -10))).card, due: startOfDay(NOW) }
-    const t = buildToday(qs, [started, old], { ...settings, newPerDay: 2 }, NOW)
+    const t = buildToday(qs, [started, old], wk({ ...ZERO, dsa: 7 }), NOW)
     expect(t.newDoneToday).toBe(1)
     expect(t.fresh).toHaveLength(1)
     expect(t.due.map((x) => x.question.id)).toEqual(['s1'])
@@ -216,15 +240,18 @@ describe('question sets', () => {
 })
 
 describe('week projection', () => {
-  it('plans new questions for every day with no repeats, rotating tracks', async () => {
+  it('a full week from Monday introduces exactly the weekly targets, with no repeats', async () => {
     const { projectWeek } = await import('../lib/queue')
-    const s = { ...settings, newPerDay: 3, sets: null }
-    const week = projectWeek(SEED_QUESTIONS, [], s, NOW)
+    const { weeklyOf, weeklyTotal } = await import('../lib/weekly')
+    const s = { ...settings, sets: null, weekly: null, createdAt: '2026-01-01T00:00:00Z' }
+    const monday = new Date('2026-11-30T09:00:00')
+    const week = projectWeek(SEED_QUESTIONS, [], s, monday)
     expect(week).toHaveLength(7)
-    for (const d of week) expect(d.fresh).toHaveLength(3)
     const ids = week.flatMap((d) => d.fresh.map((x) => x.id))
     expect(new Set(ids).size).toBe(ids.length)
-    expect(new Set(week[1].fresh.map((x) => x.track)).size).toBe(3)
+    expect(ids.length).toBe(weeklyTotal(weeklyOf(s, planOf(s).tracks)))
+    // No day gets two system design questions.
+    for (const d of week) expect(d.fresh.filter((x) => x.track === 'system-design').length).toBeLessThanOrEqual(1)
   })
   it('includes real reviews on the day they fall due', async () => {
     const { projectWeek } = await import('../lib/queue')
@@ -265,5 +292,20 @@ describe('target companies', () => {
   })
   it('AI coding track exists for every level', () => {
     for (const level of ['junior', 'senior', 'staff'] as const) expect(planOf({ ...settings, level, sets: null }).tracks).toContain('ai')
+  })
+})
+
+describe('weekly spread', () => {
+  it('staggers tracks so no day gets more than its fair share', async () => {
+    const { WEEKLY_DEFAULTS, dueByDay, TRACK_PHASE } = await import('../lib/weekly')
+    for (const level of ['junior', 'senior', 'staff'] as const) {
+      const w = WEEKLY_DEFAULTS[level]
+      const perDay = Array.from({ length: 7 }, (_, d) =>
+        (Object.keys(w) as (keyof typeof w)[]).reduce((sum, t) => sum + dueByDay(w[t], d, TRACK_PHASE[t]) - (d ? dueByDay(w[t], d - 1, TRACK_PHASE[t]) : 0), 0),
+      )
+      const total = Object.values(w).reduce((a, b) => a + b, 0)
+      expect(perDay.reduce((a, b) => a + b, 0), level).toBe(total)
+      expect(Math.max(...perDay), `${level}: ${perDay}`).toBeLessThanOrEqual(Math.ceil(total / 7) + 1)
+    }
   })
 })

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, Minus, Plus, Repeat, Sparkles, Star, Target } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Repeat, Sparkles, Star, Target } from 'lucide-react'
 import { saveSettings, requestPersistentStorage } from '../db/db'
-import { LEVELS, TRACKS, type Level, type Question, type Settings } from '../types'
+import { LEVELS, type Level, type Question, type Settings } from '../types'
 import { defaultSets, inPlan, tracksFromSets } from '../data/sets'
 import { COMPANY_BY_ID, COMPANY_SOURCE } from '../data/companies'
 import { CompanyLogo, CompanyPicker } from '../components/Companies'
@@ -11,6 +11,8 @@ import { buildToday } from '../lib/queue'
 import { Segmented, cx, questionSubtitle, stagger, trackOf } from '../components/bits'
 import { Logo } from '../components/Shell'
 import { Num } from '../components/Num'
+import { WeeklyPicker } from '../components/WeeklyPicker'
+import { WEEKLY_DEFAULTS, weeklyOf, weeklyTotal, type WeeklyTargets } from '../lib/weekly'
 
 const STEPS = ['Welcome', 'Name', 'Level', 'Target companies', 'What to practise', 'Pace', 'Ready'] as const
 const S = { welcome: 0, name: 1, level: 2, companies: 3, sets: 4, pace: 5, ready: 6 } as const
@@ -42,9 +44,10 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
   const setLevel = (l: Level) => {
     setLevelState(l)
     setSets(defaultSets(l))
+    setWeekly(WEEKLY_DEFAULTS[l])
   }
   const tracks = tracksFromSets(sets)
-  const [newPerDay, setNewPerDay] = useState(settings.newPerDay)
+  const [weekly, setWeekly] = useState<WeeklyTargets>({ ...WEEKLY_DEFAULTS[settings.level], ...(settings.weekly ?? {}) })
   const [backupIntervalDays, setBackupIntervalDays] = useState(settings.backupIntervalDays)
   const [hidePremium, setHidePremium] = useState(settings.hidePremium)
   const [companies, setCompanies] = useState<string[]>(settings.companies ?? [])
@@ -57,9 +60,9 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
     return questions.filter((q) => !q.custom && inPlan(q, on, { hidePremium, companies })).length
   }
   const pool = countFor(finalSets)
-  const draft: Settings = { ...settings, name, level, sets: finalSets, tracks: tracksFromSets(finalSets), companies, newPerDay, backupIntervalDays, hidePremium }
-  const firstPicks = useMemo(() => buildToday(questions, [], draft).fresh, [questions, level, finalSets.join(), companies.join(), newPerDay, hidePremium]) // eslint-disable-line react-hooks/exhaustive-deps
-  const minutesPerDay = Math.round((newPerDay * TRACKS.filter((t) => tracks.includes(t.id)).reduce((s, t) => s + t.minutes, 0)) / Math.max(1, tracks.length))
+  const draft: Settings = { ...settings, name, level, sets: finalSets, tracks: tracksFromSets(finalSets), companies, weekly, backupIntervalDays, hidePremium, createdAt: new Date().toISOString() }
+  const firstPicks = useMemo(() => buildToday(questions, [], draft).fresh, [questions, level, finalSets.join(), companies.join(), JSON.stringify(weekly), hidePremium]) // eslint-disable-line react-hooks/exhaustive-deps
+  const perWeek = weeklyTotal(weeklyOf({ level, weekly }, tracks))
 
   const canContinue = step !== S.sets || sets.length > 0 || companies.length > 0
   const last = step === STEPS.length - 1
@@ -74,7 +77,7 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
     setLeaving(true)
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     await new Promise((r) => setTimeout(r, reduce ? 0 : 220))
-    await saveSettings({ onboarded: true, name: name.trim(), level, sets: finalSets, tracks: tracksFromSets(finalSets), companies, newPerDay, backupIntervalDays, hidePremium, createdAt: new Date().toISOString() })
+    await saveSettings({ onboarded: true, name: name.trim(), level, sets: finalSets, tracks: tracksFromSets(finalSets), companies, weekly, backupIntervalDays, hidePremium, createdAt: new Date().toISOString() })
     requestPersistentStorage()
   }
 
@@ -237,28 +240,10 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
 
             {step === S.pace && (
               <div>
-                <h2 tabIndex={-1} className="text-[30px] font-semibold tracking-tight text-balance outline-none">Set your daily pace</h2>
-                <p className="mt-2 text-[15px] text-zinc-600">New questions per day, rotated across your tracks. Reviews of earlier questions come on top.</p>
-                <div className="mt-7 flex flex-wrap items-center gap-5 rounded-2xl bg-[#f5f6fb] p-5">
-                  <div className="flex items-center gap-2">
-                    <button className="btn size-12 rounded-2xl p-0" onClick={() => setNewPerDay((n) => Math.max(1, n - 1))} aria-label="Fewer" disabled={newPerDay <= 1}>
-                      <Minus className="size-4" />
-                    </button>
-                    <span className="w-16 text-center text-[40px] font-semibold leading-none">
-                      <Num value={newPerDay} />
-                    </span>
-                    <button className="btn size-12 rounded-2xl p-0" onClick={() => setNewPerDay((n) => Math.min(10, n + 1))} aria-label="More" disabled={newPerDay >= 10}>
-                      <Plus className="size-4" />
-                    </button>
-                  </div>
-                  <div>
-                    <p className="font-semibold">
-                      new questions a day {newPerDay === 3 && <span className="ml-1 rounded-md bg-lime px-1.5 py-0.5 text-xs font-semibold">Recommended</span>}
-                    </p>
-                    <p className="text-sm text-zinc-500">
-                      about <Num value={minutesPerDay} /> min a day, plus reviews
-                    </p>
-                  </div>
+                <h2 tabIndex={-1} className="text-[30px] font-semibold tracking-tight text-balance outline-none">Set your weekly pace</h2>
+                <p className="mt-2 text-[15px] text-zinc-600">How many new questions a week for each track. Grind spreads them across the week, so heavy ones like system design don't pile up on one day. Reviews of earlier questions come on top.</p>
+                <div className="mt-6">
+                  <WeeklyPicker value={weekly} onChange={setWeekly} tracks={tracks} recommended={WEEKLY_DEFAULTS[level]} />
                 </div>
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
                   <div>
@@ -295,7 +280,7 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
                   {[
                     [pool, 'questions in your pool'],
                     [sets.length, sets.length === 1 ? 'set' : 'sets'],
-                    [newPerDay, 'new a day'],
+                    [perWeek, 'new a week'],
                   ].map(([v, l], i) => (
                     <div key={String(l)} className="enter dashed p-4" style={stagger(i)}>
                       <p className="text-[30px] font-semibold leading-none">{v}</p>
@@ -304,7 +289,7 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
                   ))}
                 </div>
                 <p className="mt-3 text-sm text-zinc-500">
-                  At {newPerDay} new a day that's about {Math.max(1, Math.ceil(pool / newPerDay / 7))} weeks to see every question once. Already know one? Open it and mark it as known, and it drops out of your queue.
+                  At {perWeek} new a week that's about {perWeek ? Math.max(1, Math.ceil(pool / perWeek)) : '∞'} weeks to see every question once. Already know one? Open it and mark it as known, and it drops out of your queue.
                 </p>
                 <p className="mt-3 text-[15px] text-zinc-600">Open a question, solve it on its site, then come back and rate how hard it was. Grind schedules the next review for you.</p>
                 {companies.length > 0 && (

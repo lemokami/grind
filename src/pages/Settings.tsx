@@ -4,6 +4,8 @@ import { saveSettings, requestPersistentStorage } from '../db/db'
 import { LEVELS } from '../types'
 import { defaultSets, planOf, selectedSets, tracksFromSets } from '../data/sets'
 import { SetPicker } from '../components/SetPicker'
+import { WeeklyPicker } from '../components/WeeklyPicker'
+import { WEEKLY_DEFAULTS } from '../lib/weekly'
 import { CompanyPicker } from '../components/Companies'
 import { ContributeLinks, DesignCredit } from '../components/Credit'
 import { Num } from '../components/Num'
@@ -67,8 +69,8 @@ export function SettingsPage({ data }: { data: AppData }) {
             <button
               key={l.id}
               onClick={() => {
-                if (settings.sets && settings.level !== l.id && !confirm(`Switch to ${l.label}? This resets your question sets to the ${l.label} recommendations.`)) return
-                saveSettings({ level: l.id, sets: defaultSets(l.id), tracks: tracksFromSets(defaultSets(l.id)) })
+                if ((settings.sets || settings.weekly) && settings.level !== l.id && !confirm(`Switch to ${l.label}? This resets your question sets and weekly plan to the ${l.label} recommendations.`)) return
+                saveSettings({ level: l.id, sets: defaultSets(l.id), tracks: tracksFromSets(defaultSets(l.id)), weekly: null })
               }}
               className={cx('press rounded-2xl border p-4 text-left', settings.level === l.id ? 'border-ink bg-ink text-white' : 'border-dashed border-zinc-300 hover:bg-zinc-50')}
             >
@@ -98,12 +100,18 @@ export function SettingsPage({ data }: { data: AppData }) {
         <CompanyPicker value={settings.companies} onChange={(next) => saveSettings({ companies: next })} questions={questions} />
       </Section>
 
-      <Section title="Daily load">
+      <Section title="Weekly plan">
+        <p className="mb-4 text-sm text-zinc-500">New questions per week for each track in your plan, spread across the week. Set a track to 0 to pause new ones (reviews keep coming).</p>
+        <WeeklyPicker
+          value={{ ...WEEKLY_DEFAULTS[settings.level], ...(settings.weekly ?? {}) }}
+          onChange={(next) => saveSettings({ weekly: next })}
+          tracks={plan.tracks}
+          recommended={WEEKLY_DEFAULTS[settings.level]}
+        />
+      </Section>
+
+      <Section title="Reviews">
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block">
-            <span className="label">New questions per day (all tracks)</span>
-            <input type="number" min={0} max={20} className="input mt-1 w-full" value={settings.newPerDay} onChange={(e) => saveSettings({ newPerDay: Math.max(0, Math.min(20, Number(e.target.value))) })} />
-          </label>
           <label className="block">
             <span className="label">Longest gap between reviews</span>
             <select className="input mt-1 w-full" value={settings.maxIntervalDays} onChange={(e) => saveSettings({ maxIntervalDays: Number(e.target.value) })}>

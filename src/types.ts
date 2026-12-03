@@ -54,6 +54,8 @@ export interface CardRecord {
   lastReviewedAt: Date
   reviews: number
   notes: string
+  /** Marked as already known (Know it well / Seen it, rusty); doesn't count toward weekly targets. */
+  known?: boolean
 }
 
 export interface ReviewRecord {
@@ -71,7 +73,10 @@ export interface Settings {
   name: string
   level: Level
   tracks: Track[]
+  /** @deprecated replaced by `weekly`; kept so old backups still load. */
   newPerDay: number
+  /** New questions per week for each track. null = level defaults. */
+  weekly: Partial<Record<Track, number>> | null
   backupIntervalDays: number
   lastBackupAt: string | null
   backupSnoozedUntil: string | null
@@ -92,6 +97,7 @@ export const DEFAULT_SETTINGS: Settings = {
   level: 'senior',
   tracks: ['dsa', 'frontend', 'javascript', 'backend', 'ai', 'sql', 'system-design', 'lld'],
   newPerDay: 3,
+  weekly: null,
   backupIntervalDays: 3,
   lastBackupAt: null,
   backupSnoozedUntil: null,

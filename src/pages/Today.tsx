@@ -8,6 +8,7 @@ import { TRACKS } from '../types'
 import { planOf } from '../data/sets'
 import { buildToday, eligibleNew, projectWeek } from '../lib/queue'
 import { hasTimer } from '../lib/timer'
+import { weeklyOf, weeklyTotal } from '../lib/weekly'
 import { reviewsByDay, streak } from '../lib/stats'
 import { addDays, dayKey, daysBetween, startOfDay } from '../lib/dates'
 import { downloadBackup } from '../lib/backup'
@@ -80,7 +81,15 @@ export function Today({ data }: { data: AppData }) {
   const activeDaysThisWeek = Array.from({ length: 7 }, (_, i) => byDay.has(dayKey(addDays(weekStart, i)))).filter(Boolean).length
   const remaining = queue.due.length + queue.fresh.length
   const doneToday = queue.reviewedToday
-  const startedThisWeek = cards.filter((c) => c.introducedAt >= weekStart).length
+  const startedThisWeek = cards.filter((c) => c.introducedAt >= weekStart && !c.known).length
+  const weekly = weeklyOf(settings, planOf(settings).tracks)
+  const weekTarget = weeklyTotal(weekly)
+  const doneThisWeekByTrack = new Map<string, number>()
+  for (const c of cards) {
+    if (c.known || c.introducedAt < weekStart) continue
+    const t = questionById.get(c.questionId)?.track
+    if (t) doneThisWeekByTrack.set(t, (doneThisWeekByTrack.get(t) ?? 0) + 1)
+  }
   const plan = planOf(settings)
   const pool = questions.filter(plan.has).length
   const mastered = cards.filter((c) => currentIntervalDays(c) >= MASTERED_DAYS).length
@@ -140,7 +149,7 @@ export function Today({ data }: { data: AppData }) {
     const qs = questions.filter((q) => q.track === t.id && plan.has(q))
     const started = qs.filter((q) => cardById.has(q.id)).length
     const due = queue.due.filter((x) => x.question.track === t.id).length
-    return { ...t, total: qs.length, started, due }
+    return { ...t, total: qs.length, started, due, weekDone: doneThisWeekByTrack.get(t.id) ?? 0, weekTarget: weekly[t.id] }
   })
   const lastBackupDays = settings.lastBackupAt ? daysBetween(new Date(settings.lastBackupAt), now) : null
 
@@ -210,7 +219,7 @@ export function Today({ data }: { data: AppData }) {
               dots={<Dots filled={Math.round((cards.length / Math.max(1, pool)) * 8)} total={8} color="bg-brand/40" empty="bg-zinc-200" size="size-2" />}
               pill={
                 <Pill tone="violet">
-                  <Plus className="size-3" /> {startedThisWeek} this week
+                  <Plus className="size-3" /> {startedThisWeek} of {weekTarget} this week
                 </Pill>
               }
             />
@@ -384,7 +393,10 @@ export function Today({ data }: { data: AppData }) {
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="font-semibold">{t.short}</p>
-                        <p className="text-sm text-zinc-500">{t.due ? `${t.due} due today` : `${t.total - t.started} not started`}</p>
+                        <p className="text-sm text-zinc-500">
+                          {t.weekTarget ? `${Math.min(t.weekDone, t.weekTarget)} of ${t.weekTarget} new this week` : 'Paused this week'}
+                          {t.due ? ` · ${t.due} due` : ''}
+                        </p>
                       </div>
                       <span className={cx('text-[15px] font-semibold', complete && 'text-emerald-600')}>
                         {t.started} / {t.total}

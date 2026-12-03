@@ -3,6 +3,7 @@ import { TRACKS } from '../types'
 import { planOf } from '../data/sets'
 import { companyScore } from '../data/companies'
 import { addDays, dayKey, endOfToday, startOfDay } from './dates'
+import { TRACK_PHASE, dailyCap, dueByDay, weekDayIndex, weekStartOf, weeklyOf } from './weekly'
 
 export interface TodayQueue {
   due: { question: Question; card: CardRecord }[]
@@ -57,22 +58,57 @@ export function buildToday(questions: Question[], cardList: CardRecord[], settin
     .filter((x) => x.question && plan.has(x.question))
     .sort((a, b) => a.card.due.getTime() - b.card.due.getTime())
 
-  const newDoneToday = cardList.filter((c) => dayKey(c.introducedAt) === today).length
+  const counted = cardList.filter((c) => !c.known)
+  const newDoneToday = counted.filter((c) => dayKey(c.introducedAt) === today).length
   const reviewedToday = cardList.filter((c) => dayKey(c.lastReviewedAt) === today).length
-  // Keep today's picks stable while you work through them: run the rotation as if the
-  // questions started today were still new, then drop the ones already started.
-  const startedToday = new Set(cardList.filter((c) => dayKey(c.introducedAt) === today).map((c) => c.questionId))
+
+  // Weekly targets per track, spread across the week (see lib/weekly.ts).
+  const weekly = weeklyOf(settings, plan.tracks)
+  const weekStart = weekStartOf(now)
+  const dayIdx = weekDayIndex(now)
+  const joined = settings.createdAt ? startOfDay(new Date(settings.createdAt)) : weekStart
+  const joinedIdx = joined > weekStart ? Math.min(dayIdx, weekDayIndex(joined)) : 0
+  const startedToday = new Set(counted.filter((c) => dayKey(c.introducedAt) === today).map((c) => c.questionId))
+  const startedTodayByTrack = new Map<Track, number>()
+  const beforeTodayByTrack = new Map<Track, number>()
+  for (const c of counted) {
+    const q = byId.get(c.questionId)
+    if (!q || c.introducedAt < weekStart) continue
+    const m = startedToday.has(c.questionId) ? startedTodayByTrack : beforeTodayByTrack
+    m.set(q.track, (m.get(q.track) ?? 0) + 1)
+  }
+
+  // Keep today's picks stable while you work through them: pick as if the questions
+  // started today were still new, then drop the ones already started.
   const notStartedBeforeToday = new Map([...cards].filter(([id]) => !startedToday.has(id)))
   const byTrack = new Map<Track, Question[]>()
   for (const q of eligibleNew(questions, notStartedBeforeToday, settings)) {
     if (!byTrack.has(q.track)) byTrack.set(q.track, [])
     byTrack.get(q.track)!.push(q)
   }
-  const dayIndex = Math.floor(new Date(today).getTime() / 86_400_000)
-  const picks = rotate(byTrack, TRACKS.map((t) => t.id), settings.newPerDay, dayIndex)
-  let fresh = picks.filter((q) => !startedToday.has(q.id))
-  // If something outside today's picks was started (e.g. from Browse), it still counts against the limit.
-  fresh = fresh.slice(0, Math.max(0, settings.newPerDay - newDoneToday))
+  const perTrack: Question[][] = []
+  const leftByTrack = new Map<Track, number>()
+  for (const t of TRACKS) {
+    // In the week you joined, only count from the day you started.
+    const phase = TRACK_PHASE[t.id]
+    const owed = dueByDay(weekly[t.id], dayIdx, phase) - (joinedIdx > 0 ? dueByDay(weekly[t.id], joinedIdx - 1, phase) : 0)
+    const want = Math.min(dailyCap(weekly[t.id]), Math.max(0, owed - (beforeTodayByTrack.get(t.id) ?? 0)))
+    if (!want) continue
+    perTrack.push((byTrack.get(t.id) ?? []).slice(0, want))
+    // Anything started today in this track (even from Questions) uses up today's share.
+    leftByTrack.set(t.id, Math.max(0, want - (startedTodayByTrack.get(t.id) ?? 0)))
+  }
+  // Interleave tracks so the list mixes subjects, then drop what's already started (order stays put).
+  const mixed: Question[] = []
+  for (let i = 0; perTrack.some((l) => i < l.length); i++) for (const l of perTrack) if (l[i]) mixed.push(l[i])
+  const fresh: Question[] = []
+  for (const q of mixed) {
+    if (startedToday.has(q.id)) continue
+    const left = leftByTrack.get(q.track) ?? 0
+    if (left <= 0) continue
+    leftByTrack.set(q.track, left - 1)
+    fresh.push(q)
+  }
 
   return { due, fresh, newDoneToday, reviewedToday }
 }

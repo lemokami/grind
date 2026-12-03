@@ -35,6 +35,8 @@ All data lives **in the browser** (IndexedDB). There are no accounts and no serv
 
 ## 2. Core user flow
 
+> Pace is now **weekly per track** (see §9 v2). The daily number below is historical.
+
 1. **First open:** pick a level, tracks, new questions per day (default 3), backup interval, and whether to hide premium questions.
 2. **Today:** due reviews (oldest first) plus today's new questions, rotated across tracks.
 3. Click a question to open the review panel. **Open question** (key `O`) opens the source in a new tab and starts a timer.
@@ -175,7 +177,7 @@ Code map: `src/types.ts` · `src/data/` (seeds) · `src/db/db.ts` · `src/srs/sc
 - [x] **Source icons**: LeetCode / GitHub / CodeCrafters (Simple Icons) and GreatFrontEnd / Hello Interview / DataLemur favicons on the Open button, rows and pills.
 - [ ] The original request message was cut off after "lead codes icon should be there, that"; follow up on the rest.
 - [ ] Plans can still be large for Senior + several companies (~500).
-- [ ] Proposed: weekly per-track targets instead of one daily number (see conversation 2026-12-03).
+- [x] **Weekly plan per track** (replaces "N new a day"): each track has a weekly target (level defaults: Junior 17, Senior 18, Staff 17 a week; ~12h a week). Targets are spread across a Monday-start week with a per-track phase, so 2-a-week tracks don't share days and system design / LLD / AI lean to the weekend; no day gets more than its fair share (tested). The first week counts from the day you joined; missed days catch up at most ~2 extra per track per day; questions marked known don't count. Set in onboarding ("Set your weekly pace") and Settings → Weekly plan, with a live hours estimate. Dashboard shows "N of M new this week" per track. Code: `src/lib/weekly.ts`, `buildToday` in `src/lib/queue.ts`.
 
 ### Later / nice-to-have
 - [ ] PWA install + offline (vite-plugin-pwa)

@@ -61,7 +61,7 @@ export async function seedCalibration(answers: { questionId: string; grade: 2 | 
   const cards = []
   for (const a of answers) {
     const { card } = await applyReview(undefined, { questionId: a.questionId, grade: a.grade }, settings, yesterday)
-    cards.push(card)
+    cards.push({ ...card, known: true })
   }
   await db.cards.bulkPut(cards)
 }

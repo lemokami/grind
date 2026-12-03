@@ -20,6 +20,7 @@ const cardSchema = z.object({
   lastReviewedAt: date,
   reviews: z.number(),
   notes: z.string().default(''),
+  known: z.boolean().optional(),
 })
 
 const reviewSchema = z.object({
