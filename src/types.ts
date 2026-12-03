@@ -56,6 +56,8 @@ export interface CardRecord {
   notes: string
   /** Marked as already known (Know it well / Seen it, rusty); doesn't count toward weekly targets. */
   known?: boolean
+  /** Rated Easy the first time it was seen; doesn't count toward weekly targets, so another one comes instead. */
+  breezed?: boolean
 }
 
 export interface ReviewRecord {

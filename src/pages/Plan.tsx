@@ -5,7 +5,7 @@ import { Check, GripVertical, RotateCcw } from 'lucide-react'
 import type { AppData } from '../hooks/useAppData'
 import { TRACKS, type Settings, type Track } from '../types'
 import { saveSettings } from '../db/db'
-import { buildPlan, pinBar, unpinBar, type PlanBar } from '../lib/timeline'
+import { buildPlan, pinTrack, pinnedCount as countPinned, unpinTrack, type PlanLane } from '../lib/timeline'
 import { addDays, daysBetween, parseDay, startOfDay } from '../lib/dates'
 import { weekStartOf } from '../lib/weekly'
 import { daysToInterview, formatDaily } from '../lib/goal'
@@ -30,14 +30,14 @@ const ROW = 52
 const LEFT = 'w-[164px] sm:w-[260px]'
 
 interface Drag {
-  id: string
+  id: Track
   /** Pointer x and scroll position when the drag started. */
   x0: number
   scroll0: number
   /** Last pointer x, for auto-scroll. */
   x: number
   start0: Date
-  /** Earliest day it can move to: today, or where it already is if that's earlier (a set you've started). */
+  /** Earliest day it can move to: today. */
   min: Date
   shift: number
   moved: boolean
@@ -60,13 +60,12 @@ export function PlanPage({ data }: { data: AppData }) {
 
   const interview = settings.interviewDate ? parseDay(settings.interviewDate) : null
   const daysLeft = daysToInterview(settings, now)
-  const allBars = lanes.flatMap((l) => l.bars)
 
   // Visible range. The start only depends on what you've already started (never on moves), so
   // dragging can't shift the whole timeline under the pointer. Capped at two years ahead.
-  const firstStarted = allBars.filter((b) => b.started > 0).reduce((m, b) => (b.start < m ? b.start : m), today)
+  const firstStarted = lanes.filter((l) => l.started > 0).reduce((m, l) => (l.start < m ? l.start : m), today)
   const rangeStart = weekStartOf(addDays(firstStarted < addDays(today, -28) ? addDays(today, -28) : firstStarted, -7))
-  const latest = allBars.reduce((m, b) => (b.end > m ? b.end : m), interview ? addDays(interview, 7) : addDays(today, 84))
+  const latest = lanes.reduce((m, l) => (l.end > m ? l.end : m), interview ? addDays(interview, 7) : addDays(today, 84))
   const rangeEnd = addDays(weekStartOf(latest > addDays(today, MAX_AHEAD) ? addDays(today, MAX_AHEAD) : latest), 14)
   const totalDays = daysBetween(rangeStart, rangeEnd)
   const width = totalDays * DAY
@@ -79,10 +78,11 @@ export function PlanPage({ data }: { data: AppData }) {
   }, [rangeStart.getTime(), rangeEnd.getTime()]) // eslint-disable-line react-hooks/exhaustive-deps
   const weeks = useMemo(() => Array.from({ length: Math.ceil(totalDays / 7) }, (_, i) => addDays(rangeStart, i * 7)), [rangeStart.getTime(), totalDays]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pinnedCount = Object.keys(settings.schedule ?? {}).length
-  const lateBars = interview ? allBars.filter((b) => b.started < b.total && b.start >= interview) : []
+  const pinnedCount = countPinned(settings)
+  // Sets that only start after the interview.
+  const lateSets = interview ? lanes.flatMap((l) => l.segments.filter((s) => s.started < s.total && s.start >= interview)) : []
 
-  // ---- dragging: move a set to change the day it opens ----
+  // ---- dragging: move a track to change the day it starts ----
   const clampStart = (d: Drag, shift: number) => {
     const start = addDays(d.start0, shift)
     if (start < d.min) return d.min
@@ -101,7 +101,7 @@ export function PlanPage({ data }: { data: AppData }) {
     const next = { ...d, x: clientX, shift, moved }
     dragRef.current = next
     setDrag(next)
-    if (moved) setPreview(pinBar(settings, d.id, start))
+    if (moved) setPreview(pinTrack(settings, d.id, start))
   }
   // While dragging near either edge, scroll the timeline so you can reach any date.
   const autoScroll = () => {
@@ -128,7 +128,7 @@ export function PlanPage({ data }: { data: AppData }) {
   }
   useEffect(() => () => cancelAnimationFrame(raf.current), [])
 
-  const onDown = (e: ReactPointerEvent, b: PlanBar) => {
+  const onDown = (e: ReactPointerEvent, b: PlanLane) => {
     if (b.started >= b.total || e.button !== 0) return
     e.preventDefault()
     try {
@@ -136,12 +136,12 @@ export function PlanPage({ data }: { data: AppData }) {
     } catch {
       // Pointer already gone (e.g. synthetic events); dragging still works while it's over the bar.
     }
-    const d: Drag = { id: b.id, x0: e.clientX, x: e.clientX, scroll0: scroller.current!.scrollLeft, start0: b.start, min: b.start < today ? b.start : today, shift: 0, moved: false }
+    const d: Drag = { id: b.track, x0: e.clientX, x: e.clientX, scroll0: scroller.current!.scrollLeft, start0: b.opens, min: today, shift: 0, moved: false }
     dragRef.current = d
     setDrag(d)
     raf.current = requestAnimationFrame(autoScroll)
   }
-  const onUp = async (b: PlanBar) => {
+  const onUp = async (b: PlanLane, label: string) => {
     const d = dragRef.current
     endDrag()
     if (!d || !d.moved || !d.shift) {
@@ -150,17 +150,16 @@ export function PlanPage({ data }: { data: AppData }) {
     }
     const prev = settings.schedule ?? {}
     const start = addDays(d.start0, d.shift)
-    await saveSettings({ schedule: pinBar(settings, b.id, start) })
-    toast(`${b.label} now starts ${format(start, 'EEE d MMM')}`, start > today ? 'No new questions from it until then.' : 'It’s open now.', {
+    await saveSettings({ schedule: pinTrack(settings, b.track, start) })
+    toast(`${label} now starts ${format(start, 'EEE d MMM')}`, start > today ? 'No new questions from it until then. Reviews carry on.' : 'It’s open now.', {
       label: 'Undo',
       onClick: () => saveSettings({ schedule: prev }),
     })
   }
-  const nudge = async (b: PlanBar, days: number) => {
+  const nudge = async (b: PlanLane, days: number) => {
     if (b.started >= b.total) return
-    const min = b.start < today ? b.start : today
-    const start = addDays(b.start, days)
-    await saveSettings({ schedule: pinBar(settings, b.id, start < min ? min : start) })
+    const start = addDays(b.opens, days)
+    await saveSettings({ schedule: pinTrack(settings, b.track, start < today ? today : start) })
   }
 
   return (
@@ -192,11 +191,11 @@ export function PlanPage({ data }: { data: AppData }) {
           </Link>
         </PageHeader>
         <p className="mt-4 max-w-2xl text-[15px] text-zinc-600">
-          Each bar is a set of questions. Drag one to choose when it starts; its length follows your weekly pace. New questions only come from sets that have started, so park the ones you want later.
+          Each bar is a track, with its question sets inside in the order you'll work through them. Drag a track to choose when it starts; its length follows your weekly pace. A track you park later gives no new questions until then.
         </p>
-        {lateBars.length > 0 && (
+        {lateSets.length > 0 && (
           <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
-            {lateBars.length === 1 ? `${lateBars[0].label} starts` : `${lateBars.length} sets start`} after your interview. The core sets come first, so that's fine; drag one earlier if you need it, or add time a day.
+            {lateSets.length === 1 ? `${lateSets[0].label} starts` : `${lateSets.length} sets start`} after your interview. The core sets come first, so that's fine; add time a day or raise a track's pace if you need them.
           </p>
         )}
       </section>
@@ -208,7 +207,7 @@ export function PlanPage({ data }: { data: AppData }) {
             <div>
               {/* header: months + weeks */}
               <div className="sticky top-0 z-20 flex border-b border-zinc-200 bg-white">
-                <div className={cx(LEFT, 'sticky left-0 z-10 shrink-0 border-r border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-500')}>Sets</div>
+                <div className={cx(LEFT, 'sticky left-0 z-10 shrink-0 border-r border-zinc-200 bg-white px-4 py-3 text-sm text-zinc-500')}>Tracks</div>
                 <div className="relative h-14 shrink-0" style={{ width }}>
                   {months.map((m, i) => {
                     // The first month may start before the range; skip its label if the next one is too close.
@@ -242,100 +241,99 @@ export function PlanPage({ data }: { data: AppData }) {
                   <span className="absolute inset-y-0 w-0.5 bg-brand" style={{ left: x(today) }} />
                 </div>
 
-                {lanes.map((lane) => {
-                  const t = TRACKS.find((x) => x.id === lane.track)!
-                  const c = COLORS[lane.track]
+                {lanes.map((b) => {
+                  const t = TRACKS.find((x) => x.id === b.track)!
+                  const c = COLORS[b.track]
+                  const live = drag?.id === b.track ? drag : null
+                  const done = b.started >= b.total
+                  const left = Math.min(Math.max(0, x(b.start)), width - DAY * 2)
+                  // Bars past the end of the grid are cut off with a fade.
+                  const clipped = x(b.end) > width
+                  const w = Math.max(DAY * 2, Math.min(x(b.end), width) - left)
+                  const late = interview && b.opens >= interview && !done
                   return (
-                    <div key={lane.track} role="rowgroup">
-                      <div className="relative z-10 flex border-b border-zinc-100 bg-[#f7f8fc]">
-                        <div className={cx(LEFT, 'sticky left-0 shrink-0 border-r border-zinc-200 bg-[#f7f8fc] px-4 py-2.5')}>
-                          <span className="flex items-center gap-2 text-sm font-semibold">
-                            <span className={cx('size-2.5 rounded-full', c.strong)} />
-                            {t.short}
+                    <div key={b.track} role="row" className="relative flex border-b border-zinc-100" style={{ height: ROW + 12 }}>
+                      <div role="rowheader" className={cx(LEFT, 'sticky left-0 z-10 flex shrink-0 flex-col justify-center border-r border-zinc-200 bg-white px-4')}>
+                        <span className="flex items-center gap-2 text-sm font-semibold">
+                          <span className={cx('size-2.5 shrink-0 rounded-full', c.strong)} />
+                          <span className="truncate">{t.short}</span>
+                        </span>
+                        <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-zinc-500">
+                          <span className="tabular-nums">
+                            {b.started}/{b.total}
                           </span>
-                          <span className="block text-xs text-zinc-500">{lane.perWeek ? `${lane.perWeek} new a week` : 'Paused'}</span>
-                        </div>
-                        <div className="shrink-0" style={{ width }} />
+                          <span>· {b.perWeek ? `${b.perWeek}/wk` : 'Paused'}</span>
+                          {b.pinned && (
+                            <button className="text-brand hover:underline" onClick={() => saveSettings({ schedule: unpinTrack(settings, b.track) })} title="Put it back to start today">
+                              {b.opens > today ? <span className="font-medium">· start now</span> : '· reset'}
+                            </button>
+                          )}
+                          {late && <span className="hidden text-amber-700 sm:inline">· after interview</span>}
+                        </span>
                       </div>
-                      {lane.bars.map((b) => {
-                        const live = drag?.id === b.id ? drag : null
-                        const { start, end } = b
-                        const done = b.started >= b.total
-                        const pct = b.total ? b.started / b.total : 0
-                        const left = Math.min(Math.max(0, x(start)), width - DAY * 2)
-                        // Bars past the end of the grid are cut off with a fade.
-                        const clipped = x(end) > width
-                        const w = Math.max(DAY * 2, Math.min(x(end), width) - left)
-                        const late = interview && start >= interview && !done
-                        return (
-                          <div key={b.id} role="row" className="group/row relative flex border-b border-zinc-100" style={{ height: ROW }}>
-                            <div role="rowheader" className={cx(LEFT, 'sticky left-0 z-10 flex shrink-0 flex-col justify-center border-r border-zinc-200 bg-white px-4')}>
-                              <span className="truncate text-sm font-medium" title={b.description}>
-                                {b.label}
-                              </span>
-                              <span className="flex items-center gap-1.5 truncate text-xs text-zinc-500">
-                                {b.started}/{b.total}
-                                {b.pinned && (
-                                  <button className="text-brand hover:underline" onClick={() => saveSettings({ schedule: unpinBar(settings, b.id) })} title="Put it back where Grind would schedule it">
-                                    · moved, reset
-                                  </button>
-                                )}
-                                {late && <span className="hidden text-amber-700 sm:inline">· after interview</span>}
-                                {!done && start > today && (
-                                  <button className="font-medium text-brand hover:underline" onClick={() => saveSettings({ schedule: pinBar(settings, b.id, today) })}>
-                                    · start now
-                                  </button>
-                                )}
-                              </span>
-                            </div>
-                            <div className="relative shrink-0" style={{ width }}>
-                              <div
-                                role="gridcell"
-                                tabIndex={done ? -1 : 0}
-                                aria-label={`${b.label}: ${format(start, 'd MMM')} to ${format(addDays(end, -1), 'd MMM')}, ${b.started} of ${b.total} started.${done ? '' : ' Use the left and right arrow keys to move it by a week.'}`}
-                                onPointerDown={(e) => onDown(e, b)}
-                                onPointerMove={(e) => update(e.clientX)}
-                                onPointerUp={() => onUp(b)}
-                                onPointerCancel={() => {
-                                  endDrag()
-                                  setPreview(null)
-                                }}
-                                onLostPointerCapture={() => {
-                                  if (dragRef.current) onUp(b)
-                                }}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                                    e.preventDefault()
-                                    nudge(b, e.key === 'ArrowRight' ? 7 : -7)
-                                  }
-                                }}
-                                className={cx(
-                                  'absolute top-2.5 flex h-8 touch-none select-none items-center overflow-hidden rounded-lg outline-none ring-offset-1 focus-visible:ring-2',
-                                  c.soft,
-                                  c.ring,
-                                  done ? 'cursor-default' : live?.moved ? 'z-10 cursor-grabbing shadow-lg ring-2' : drag ? 'cursor-grab' : 'cursor-grab transition-[left,width,box-shadow] duration-300 ease-snappy hover:shadow-md',
-                                  clipped && 'rounded-r-none [mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent)]',
-                                  b.paused && 'opacity-50',
-                                  late && 'ring-2 ring-amber-400',
-                                )}
-                                style={{ left, width: w }}
+                      <div className="relative shrink-0" style={{ width }}>
+                        <div
+                          role="gridcell"
+                          tabIndex={done ? -1 : 0}
+                          aria-label={`${t.label}: ${format(b.opens, 'd MMM')} to ${format(addDays(b.end, -1), 'd MMM')}, ${b.started} of ${b.total} started.${done ? '' : ' Use the left and right arrow keys to move it by a week.'}`}
+                          onPointerDown={(e) => onDown(e, b)}
+                          onPointerMove={(e) => update(e.clientX)}
+                          onPointerUp={() => onUp(b, t.short)}
+                          onPointerCancel={() => {
+                            endDrag()
+                            setPreview(null)
+                          }}
+                          onLostPointerCapture={() => {
+                            if (dragRef.current) onUp(b, t.short)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                              e.preventDefault()
+                              nudge(b, e.key === 'ArrowRight' ? 7 : -7)
+                            }
+                          }}
+                          className={cx(
+                            'absolute top-3 flex touch-none select-none overflow-hidden rounded-xl outline-none ring-offset-1 focus-visible:ring-2',
+                            c.ring,
+                            done ? 'cursor-default' : live?.moved ? 'z-10 cursor-grabbing shadow-lg ring-2' : drag ? 'cursor-grab' : 'cursor-grab transition-[left,width,box-shadow] duration-300 ease-snappy hover:shadow-md',
+                            clipped && 'rounded-r-none [mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent)]',
+                            b.paused && 'opacity-50',
+                            late && 'ring-2 ring-amber-400',
+                          )}
+                          style={{ left, width: w, height: ROW - 12 }}
+                        >
+                          {b.segments.map((s, i) => {
+                            const sl = Math.max(0, x(s.start) - left)
+                            const sw = Math.max(DAY, x(s.end) - x(s.start))
+                            const segDone = s.started >= s.total
+                            return (
+                              <span
+                                key={s.id}
+                                title={`${s.label}: ${s.started}/${s.total} started. ${s.description}`}
+                                className={cx('absolute inset-y-0 overflow-hidden', c.soft, i > 0 && 'border-l-2 border-white/80')}
+                                style={{ left: sl, width: sw }}
                               >
-                                <span className={cx('absolute inset-y-0 left-0', c.strong, done && 'opacity-60')} style={{ width: `${pct * 100}%` }} />
-                                <span className={cx('relative flex min-w-0 items-center gap-1.5 px-2 text-xs font-semibold', c.text)}>
-                                  {!done && <GripVertical className="size-3.5 shrink-0 opacity-50" />}
-                                  {done ? <Check className="size-3.5 shrink-0" /> : null}
-                                  <span className="truncate">{w > 90 ? `${b.started}/${b.total}` : ''}</span>
+                                <span className={cx('absolute inset-y-0 left-0', c.strong, segDone && 'opacity-60')} style={{ width: `${s.total ? (s.started / s.total) * 100 : 0}%` }} />
+                                <span className={cx('relative flex h-full min-w-0 flex-col justify-center px-2 leading-tight', c.text)}>
+                                  {sw > 56 && (
+                                    <span className="flex min-w-0 items-center gap-1 truncate text-xs font-semibold">
+                                      {segDone && <Check className="size-3 shrink-0" />}
+                                      <span className="truncate">{s.label}</span>
+                                    </span>
+                                  )}
+                                  {sw > 56 && <span className="truncate text-[11px] tabular-nums opacity-70">{s.started}/{s.total}</span>}
                                 </span>
-                              </div>
-                              {live && live.moved && (
-                                <span className="pointer-events-none absolute -top-0.5 z-20 whitespace-nowrap rounded-md bg-ink px-1.5 py-0.5 text-[11px] font-medium text-white" style={{ left }}>
-                                  {start.getTime() === live.min.getTime() && live.min.getTime() === today.getTime() ? 'Today (earliest)' : format(start, 'EEE d MMM')}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        )
-                      })}
+                              </span>
+                            )
+                          })}
+                          {!done && <GripVertical className={cx('pointer-events-none absolute right-1 top-1/2 size-3.5 -translate-y-1/2 opacity-40', c.text)} />}
+                        </div>
+                        {live && live.moved && (
+                          <span className="pointer-events-none absolute -top-0.5 z-20 whitespace-nowrap rounded-md bg-ink px-1.5 py-0.5 text-[11px] font-medium text-white" style={{ left: Math.max(0, x(b.opens)) }}>
+                            {b.opens.getTime() === today.getTime() ? 'Today (earliest)' : format(b.opens, 'EEE d MMM')}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   )
                 })}
@@ -356,7 +354,7 @@ export function PlanPage({ data }: { data: AppData }) {
             <span className="h-3 w-5 rounded bg-violet-200">
               <span className="block h-full w-2 rounded-l bg-violet-500" />
             </span>
-            Darker part = started
+            Darker part = started · lines split the sets
           </span>
           <TimelineCredit className="ml-auto" />
         </div>

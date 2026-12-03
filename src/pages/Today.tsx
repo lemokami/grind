@@ -9,6 +9,7 @@ import type { CardRecord, Question } from '../types'
 import { TRACKS } from '../types'
 import { planOf } from '../data/sets'
 import { buildToday, eligibleNew, projectWeek } from '../lib/queue'
+import { trackPin } from '../lib/timeline'
 import { hasTimer } from '../lib/timer'
 import { daysToInterview } from '../lib/goal'
 import { thisWeekTargets, weeklyOf, weeklyTotal } from '../lib/weekly'
@@ -84,14 +85,19 @@ export function Today({ data }: { data: AppData }) {
   const activeDaysThisWeek = Array.from({ length: 7 }, (_, i) => byDay.has(dayKey(addDays(weekStart, i)))).filter(Boolean).length
   const remaining = queue.due.length + queue.fresh.length
   const doneToday = queue.reviewedToday
-  const startedThisWeek = cards.filter((c) => c.introducedAt >= weekStart && !c.known).length
+  const startedThisWeek = cards.filter((c) => c.introducedAt >= weekStart && !c.known && !c.breezed).length
   // Counted from the day you joined, so a midweek start isn't measured against a full week.
   const fullWeekly = weeklyOf(settings, planOf(settings).tracks)
-  const weekly = thisWeekTargets(fullWeekly, settings, now)
+  const weekly = { ...thisWeekTargets(fullWeekly, settings, now) }
+  // Tracks moved past this week on the Plan don't count toward it.
+  for (const t of TRACKS) {
+    const pin = trackPin(settings, t.id)
+    if (pin && pin >= addDays(weekStart, 7)) weekly[t.id] = 0
+  }
   const weekTarget = weeklyTotal(weekly)
   const doneThisWeekByTrack = new Map<string, number>()
   for (const c of cards) {
-    if (c.known || c.introducedAt < weekStart) continue
+    if (c.known || c.breezed || c.introducedAt < weekStart) continue
     const t = questionById.get(c.questionId)?.track
     if (t) doneThisWeekByTrack.set(t, (doneThisWeekByTrack.get(t) ?? 0) + 1)
   }
@@ -154,7 +160,7 @@ export function Today({ data }: { data: AppData }) {
     const qs = questions.filter((q) => q.track === t.id && plan.has(q))
     const started = qs.filter((q) => cardById.has(q.id)).length
     const due = queue.due.filter((x) => x.question.track === t.id).length
-    return { ...t, total: qs.length, started, due, weekDone: doneThisWeekByTrack.get(t.id) ?? 0, weekTarget: weekly[t.id], perWeek: fullWeekly[t.id] }
+    return { ...t, total: qs.length, started, due, weekDone: doneThisWeekByTrack.get(t.id) ?? 0, weekTarget: weekly[t.id], perWeek: fullWeekly[t.id], parkedUntil: (() => { const p = trackPin(settings, t.id); return p && p > now && started < qs.length ? p : null })() }
   })
   const lastBackupDays = settings.lastBackupAt ? daysBetween(new Date(settings.lastBackupAt), now) : null
 
@@ -162,7 +168,7 @@ export function Today({ data }: { data: AppData }) {
   const interviewIn = daysToInterview(settings, now)
   const skip = (q: Question) => {
     skipToTomorrow(q.id)
-    toast('Moved to tomorrow', q.title, { label: 'Undo', onClick: () => unskip(q.id) })
+    toast('Moved to tomorrow', cardById.has(q.id) ? q.title : `${q.title}. The next question takes its place today.`, { label: 'Undo', onClick: () => unskip(q.id) })
   }
 
   return (
@@ -418,7 +424,7 @@ export function Today({ data }: { data: AppData }) {
                       <div>
                         <p className="font-semibold">{t.short}</p>
                         <p className="text-sm text-zinc-500">
-                          {t.weekTarget ? `${Math.min(t.weekDone, t.weekTarget)} of ${t.weekTarget} new this week` : t.perWeek ? 'Starts next week' : 'Paused'}
+                          {t.parkedUntil && !t.weekDone ? `Starts ${format(t.parkedUntil, 'd MMM')} (moved on Plan)` : t.weekTarget ? `${Math.min(t.weekDone, t.weekTarget)} of ${t.weekTarget} new this week` : t.perWeek ? 'Starts next week' : 'Paused'}
                           {t.due ? ` · ${t.due} due` : ''}
                         </p>
                       </div>

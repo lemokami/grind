@@ -346,43 +346,57 @@ describe('goal, plan timeline and skipping', () => {
     expect(Object.values(paceFor('senior', all, 30)).filter((n) => n === 0).length).toBeGreaterThan(0)
   })
 
-  it('lays sets out one after another per track, starting today', async () => {
+  it('gives one bar per track with its sets inside, starting today', async () => {
     const { buildPlan } = await import('../lib/timeline')
     const lanes = buildPlan(SEED_QUESTIONS, new Map(), base, NOW)
     const dsa = lanes.find((l) => l.track === 'dsa')!
-    expect(dsa.bars.map((b) => b.id)).toEqual(['dsa-blind75', 'dsa-neetcode'])
-    expect(dayKey(dsa.bars[0].start)).toBe(dayKey(NOW))
-    expect(dsa.bars[1].start.getTime()).toBe(dsa.bars[0].end.getTime())
+    expect(dsa.segments.map((s) => s.id)).toEqual(['dsa-blind75', 'dsa-neetcode'])
+    expect(dayKey(dsa.opens)).toBe(dayKey(NOW))
+    expect(dsa.segments[1].start.getTime()).toBe(dsa.segments[0].end.getTime())
+    expect(dsa.end.getTime()).toBe(dsa.segments[1].end.getTime())
   })
 
-  it('moves later sets along when an earlier one is moved', async () => {
+  it('moves a whole track, and ignores older per-set moves', async () => {
     const { buildPlan } = await import('../lib/timeline')
-    const moved = { ...base, schedule: { 'dsa-blind75': { start: dayKey(addDays(NOW, 14)) } } }
-    const [b75, nc] = buildPlan(SEED_QUESTIONS, new Map(), moved, NOW).find((l) => l.track === 'dsa')!.bars
-    expect(dayKey(b75.start)).toBe(dayKey(addDays(NOW, 14)))
-    expect(nc.start.getTime()).toBe(b75.end.getTime())
+    const later = dayKey(addDays(NOW, 14))
+    const moved = { ...base, schedule: { dsa: { start: later }, 'dsa-blind75': { start: dayKey(addDays(NOW, 60)) } } }
+    const dsa = buildPlan(SEED_QUESTIONS, new Map(), moved, NOW).find((l) => l.track === 'dsa')!
+    expect(dayKey(dsa.opens)).toBe(later)
+    expect(dsa.pinned).toBe(true)
+    expect(dayKey(dsa.segments[0].start)).toBe(later)
+    expect(dsa.segments[1].start.getTime()).toBe(dsa.segments[0].end.getTime())
   })
 
-  it('only gives new questions from sets that have started', () => {
+  it('gives nothing new from a track parked for later, and works through sets in order', () => {
     const fresh = buildToday(SEED_QUESTIONS, [], base, NOW).fresh
-    expect(fresh.length).toBeGreaterThan(0)
+    expect(fresh.filter((q) => q.track === 'dsa').length).toBeGreaterThan(0)
     expect(fresh.filter((q) => q.track === 'dsa').every((q) => q.set === 'dsa-blind75')).toBe(true)
-    // Park Blind 75 for later: DSA has nothing open today, NeetCode moved to today opens instead.
-    const moved = { ...base, schedule: { 'dsa-blind75': { start: dayKey(addDays(NOW, 30)) }, 'dsa-neetcode': { start: dayKey(NOW) } } }
-    const after = buildToday(SEED_QUESTIONS, [], moved, NOW).fresh.filter((q) => q.track === 'dsa')
+    const parked = { ...base, schedule: { dsa: { start: dayKey(addDays(NOW, 30)) } } }
+    const after = buildToday(SEED_QUESTIONS, [], parked, NOW).fresh
+    expect(after.some((q) => q.track === 'dsa')).toBe(false)
     expect(after.length).toBeGreaterThan(0)
-    expect(after.every((q) => q.set === 'dsa-neetcode')).toBe(true)
   })
 
-  it('skips a question to tomorrow without refilling today', () => {
+  it('skipping a question brings the next one in', () => {
     const first = buildToday(SEED_QUESTIONS, [], base, NOW).fresh
     const skipped = first[0]
     const s2 = { ...base, snoozed: { [skipped.id]: dayKey(addDays(NOW, 1)) } }
     const today2 = buildToday(SEED_QUESTIONS, [], s2, NOW).fresh
     expect(today2.map((q) => q.id)).not.toContain(skipped.id)
-    expect(today2.length).toBe(first.length - 1)
+    expect(today2.length).toBe(first.length)
     const tomorrow = buildToday(SEED_QUESTIONS, [], s2, addDays(NOW, 1)).fresh
     expect(tomorrow.map((q) => q.id)).toContain(skipped.id)
+  })
+
+  it('a new question rated Easy does not use up the day', () => {
+    const first = buildToday(SEED_QUESTIONS, [], base, NOW).fresh
+    const q = first[0]
+    const card = { questionId: q.id, due: addDays(NOW, 5), introducedAt: NOW, lastReviewedAt: NOW, reviews: 1, notes: '', fsrs: {} as never }
+    const normal = buildToday(SEED_QUESTIONS, [card], base, NOW).fresh
+    expect(normal.length).toBe(first.length - 1)
+    const easy = buildToday(SEED_QUESTIONS, [{ ...card, breezed: true }], base, NOW).fresh
+    expect(easy.length).toBe(first.length)
+    expect(easy.map((x) => x.id)).not.toContain(q.id)
   })
 })
 

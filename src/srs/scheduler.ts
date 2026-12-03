@@ -86,6 +86,8 @@ export async function applyReview(
     lastReviewedAt: now,
     reviews: (existing?.reviews ?? 0) + 1,
     notes: existing?.notes ?? '',
+    // Easy on the very first go: it didn't need learning, so it doesn't count toward the week.
+    ...(existing ? (existing.breezed ? { breezed: true } : {}) : grade === 4 ? { breezed: true } : {}),
   }
   const review: ReviewRecord = {
     questionId: input.questionId,

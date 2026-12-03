@@ -100,3 +100,34 @@ export function topicsFor(track: Track): Topic[] {
 }
 
 export const topicLabel = (track: Track, id: string) => topicsFor(track).find((t) => t.id === id)?.label ?? (id.startsWith('set:') ? (SET_BY_ID.get(id.slice(4))?.label ?? id) : id)
+
+/** A one-line idea of each pattern, in our own words: what to reach for, not the answer. */
+const BLURBS: Record<string, string> = {
+  'arrays-hashing': 'Usually about remembering what you have seen: a hash map or set turns a nested loop into one pass.',
+  'two-pointers': 'Usually solved by walking two indexes toward each other (or one behind the other) over sorted or ordered data.',
+  'sliding-window': 'Keep a moving range over the input and grow or shrink it as you go, instead of re-checking every sub-range.',
+  stack: 'Keep the things you have not resolved yet on a stack; a monotonic stack answers "next bigger/smaller" in one pass.',
+  'binary-search': 'Halve the search space each step, either over a sorted array or over the range of possible answers.',
+  'linked-list': 'Pointer handling: dummy heads, fast and slow pointers, and reversing in place.',
+  trees: 'Think recursively: what should each node return to its parent? DFS for paths and heights, BFS for levels.',
+  tries: 'A prefix tree: one node per character, so words that share a start share a path.',
+  heap: 'A heap keeps the smallest (or largest) item ready, which suits "top k" and merging sorted streams.',
+  backtracking: 'Build the answer one choice at a time, undo the choice, and try the next; prune paths that cannot work.',
+  graphs: 'Model it as nodes and edges, then BFS, DFS or union-find over them. Watch for visited sets.',
+  'advanced-graphs': 'Weighted or ordered graphs: Dijkstra, topological sort, minimum spanning trees.',
+  'dp-1d': 'Write the answer for i in terms of smaller i, then fill a table (or two variables) from the bottom up.',
+  'dp-2d': 'Two changing things (two strings, a grid, items and capacity) so the table has two dimensions.',
+  greedy: 'Make the best local choice each step; the work is convincing yourself it never needs undoing.',
+  intervals: 'Sort by start (or end), then merge or count overlaps in one sweep.',
+  'math-geometry': 'Find the pattern or formula first; watch for overflow and edge cases like zero and negatives.',
+  'bit-manipulation': 'Work on the bits directly: XOR to cancel pairs, masks and shifts to test or set bits.',
+  design: 'Build a small data structure with given operations; pick structures that make each one fast.',
+  select: 'Pick the right rows and columns with WHERE, ORDER BY and LIMIT.',
+  joins: 'Combine tables on matching keys; know when you need LEFT JOIN to keep unmatched rows.',
+  aggregation: 'GROUP BY with COUNT, SUM or AVG, and HAVING to filter the groups.',
+  subqueries: 'Answer a smaller question first (a subquery or CTE), then use it in the main query.',
+  strings: 'Clean or reshape text with string functions and pattern matching.',
+  'window-functions': 'Rank, running totals and "previous row" with OVER (PARTITION BY … ORDER BY …).',
+}
+
+export const topicBlurb = (id: string) => BLURBS[id]

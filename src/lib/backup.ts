@@ -21,6 +21,7 @@ const cardSchema = z.object({
   reviews: z.number(),
   notes: z.string().default(''),
   known: z.boolean().optional(),
+  breezed: z.boolean().optional(),
 })
 
 const reviewSchema = z.object({

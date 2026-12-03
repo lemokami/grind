@@ -12,6 +12,8 @@ import { QuestionMeta, TrackBadge, cx, trackOf } from './bits'
 import { AskedAt } from './Companies'
 import { SourceIcon } from './SourceIcon'
 import { SOURCE_LABELS } from '../data'
+import { SET_BY_ID } from '../data/sets'
+import { topicBlurb, topicLabel, topicOf } from '../lib/topics'
 
 const HOW_TO: Record<string, string> = {
   dsa: 'Re-solve it fully from scratch (no peeking at your old code). Rate honestly: Again if you could not get a working solution.',
@@ -84,7 +86,7 @@ export function ReviewPanel({
     await seedCalibration([{ questionId: question.id, grade: g }])
     if (notes) await saveNotes(question.id, notes)
     clearTimer(question.id)
-    toast(g === 4 ? `Known · ${question.title}` : `Rusty · ${question.title}`, g === 4 ? 'Skipped for now; a quick refresher in about two months' : 'Back tomorrow for a proper go')
+    toast(g === 4 ? `Known · ${question.title}` : `Rusty · ${question.title}`, g === 4 ? 'A quick refresher in about two months. Another question takes its place today.' : 'Back tomorrow for a proper go. It doesn’t use up today’s new questions.')
     close(true)
   }
 
@@ -105,7 +107,8 @@ export function ReviewPanel({
     clearTimer(question.id)
     const days = daysBetween(startOfDay(new Date()), saved.due)
     const shown = (usedSolution ? Math.min(g, 2) : g) as Grade
-    toast(`${RATING_LABELS[shown]} · ${question.title}`, `Next review ${days <= 1 ? 'tomorrow' : `in ${formatInterval(days)}`}`)
+    const next = `Next review ${days <= 1 ? 'tomorrow' : `in ${formatInterval(days)}`}`
+    toast(`${RATING_LABELS[shown]} · ${question.title}`, saved.breezed && !card ? `Too easy to count, so another question is loaded for today. ${next}.` : next)
     close(true)
   }
 
@@ -196,6 +199,7 @@ export function ReviewPanel({
 
         <div className="px-6 pb-6 pt-5 sm:px-7 sm:pb-7">
         {question.prompt && <p className="row mb-5 p-4 text-[15px]">{question.prompt}</p>}
+        <AboutQuestion q={question} minutes={targetMin} />
 
         <div className="flex flex-wrap items-center gap-3">
           {question.url && (
@@ -217,7 +221,7 @@ export function ReviewPanel({
             disabled={saving}
             onClick={() => {
               skipToTomorrow(question.id)
-              toast('Moved to tomorrow', question.title, { label: 'Undo', onClick: () => unskip(question.id) })
+              toast('Moved to tomorrow', card ? question.title : `${question.title}. The next question takes its place today.`, { label: 'Undo', onClick: () => unskip(question.id) })
               close(false)
             }}
             title="Not today. It comes back first thing tomorrow."
@@ -283,5 +287,34 @@ export function ReviewPanel({
       </div>
     </div>,
     document.body,
+  )
+}
+
+/**
+ * What the question is about, from what we know of it (topic, set, effort). The full problem
+ * statement lives on the source site: we link to it rather than copy it.
+ */
+function AboutQuestion({ q, minutes }: { q: Question; minutes: number }) {
+  const topic = topicOf(q)
+  const set = q.set ? SET_BY_ID.get(q.set) : undefined
+  const blurb = topicBlurb(topic)
+  const label = topic === 'custom' ? null : topicLabel(q.track, topic)
+  const showTopic = label && !topic.startsWith('set:')
+  if (!showTopic && !set) return null
+  return (
+    <div className="mb-5 rounded-2xl bg-[#f5f6fb] p-4 text-sm">
+      <p className="text-zinc-600">
+        {showTopic && (
+          <>
+            <span className="font-semibold text-ink">{label}</span>
+            {set ? ' · ' : ''}
+          </>
+        )}
+        {set && <span>{set.label}</span>}
+        <span> · about {minutes} min</span>
+      </p>
+      {(blurb || set?.description) && <p className="mt-1 text-zinc-700">{blurb ?? set!.description}</p>}
+      {q.url && <p className="mt-1.5 text-xs text-zinc-500">The full problem, examples and tests are on {SOURCE_LABELS[q.source]}.</p>}
+    </div>
   )
 }

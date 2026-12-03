@@ -269,15 +269,9 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
                   })}
                 </div>
                 <div className="mt-6 rounded-2xl bg-[#f5f6fb] p-4" aria-live="polite">
-                  <p className="text-sm font-semibold">Each week that's</p>
-                  <ul className="mt-2 flex flex-wrap gap-2">
-                    {TRACKS.filter((t) => tracks.includes(t.id)).map((t) => (
-                      <li key={t.id} className={cx('rounded-lg px-2.5 py-1 text-sm transition-colors duration-200', auto[t.id] ? 'bg-white ring-1 ring-zinc-200' : 'text-zinc-400 line-through')}>
-                        {auto[t.id] ? `${auto[t.id]} ${t.short}` : t.short}
-                      </li>
-                    ))}
-                  </ul>
-                  {paused.length > 0 && !weeklyOverride && <p className="mt-2 text-xs text-zinc-500">Not enough time for {paused.map((t) => t.short).join(', ')} yet. Add time, or switch them on later in Settings.</p>}
+                  <p className="mb-3 text-sm font-semibold">Each week that's <span className="font-normal text-zinc-500">· tap − or + to change a track</span></p>
+                  <WeeklyPicker value={weekly} onChange={setWeeklyOverride} tracks={tracks} recommended={auto} />
+                  {paused.length > 0 && !weeklyOverride && <p className="mt-2 text-xs text-zinc-500">Not enough time for {paused.map((t) => t.short).join(', ')} yet. Add time, or press + to fit one in.</p>}
                 </div>
               </div>
             )}
@@ -395,11 +389,6 @@ export function Onboarding({ settings, questions }: { settings: Settings; questi
                         <SetPicker questions={questions} level={level} value={sets} onChange={setSets} hidePremium={hidePremium} />
                       </div>
                       {sets.length === 0 && <p className="enter mt-3 text-sm text-red-600">Choose at least one set.</p>}
-                    </div>
-                    <div>
-                      <p className="font-semibold">New questions a week</p>
-                      <p className="mb-3 text-sm text-zinc-500">Worked out from {formatDaily(dailyMinutes)} a day. Change any track; Reset puts it back.</p>
-                      <WeeklyPicker value={weekly} onChange={setWeeklyOverride} tracks={tracks} recommended={auto} />
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-4">
                       <div>
