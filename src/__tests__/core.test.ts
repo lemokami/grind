@@ -101,10 +101,11 @@ describe('daily queue', () => {
   it('spreads each track’s weekly target across the week', () => {
     // 7/week = 1 a day; by Wednesday 3 are owed, capped at 2 for one day.
     expect(buildToday(qs, [], wk({ ...ZERO, dsa: 7 }), NOW).fresh.map((x) => x.track)).toEqual(['dsa', 'dsa'])
-    // 1/week lands on Sunday, so nothing on Wednesday...
-    expect(buildToday(qs, [], wk({ ...ZERO, 'system-design': 1 }), NOW).fresh).toHaveLength(0)
-    // ...and it shows up on Sunday.
-    expect(buildToday(qs, [], wk({ ...ZERO, 'system-design': 1 }), new Date('2026-12-06T10:00:00')).fresh.map((x) => x.id)).toEqual(['h1'])
+    // 1/week lands on Sunday, but a day is never left empty while the week has work: it's brought forward...
+    expect(buildToday(qs, [], wk({ ...ZERO, 'system-design': 1 }), NOW).fresh.map((x) => x.id)).toEqual(['h1'])
+    // ...and once it's done, Sunday has nothing extra.
+    const done = { questionId: 'h1', due: addDays(NOW, 20), introducedAt: NOW, lastReviewedAt: NOW, reviews: 1, notes: '', fsrs: {} as never }
+    expect(buildToday(qs, [done], wk({ ...ZERO, 'system-design': 1 }), new Date('2026-12-06T10:00:00')).fresh).toHaveLength(0)
   })
 
   it('mixes tracks and skips tracks set to zero', () => {
@@ -386,6 +387,17 @@ describe('goal, plan timeline and skipping', () => {
     expect(today2.length).toBe(first.length)
     const tomorrow = buildToday(SEED_QUESTIONS, [], s2, addDays(NOW, 1)).fresh
     expect(tomorrow.map((q) => q.id)).toContain(skipped.id)
+  })
+
+  it('never leaves a day empty while the week still has questions left', () => {
+    // Joined on a Thursday with 5 DSA a week: the evenly spread days skip Thursday.
+    const thu = new Date('2026-12-03T18:00:00')
+    const s = { ...base, createdAt: thu.toISOString(), weekly: { dsa: 5, sql: 0 } as Settings['weekly'] }
+    const fresh = buildToday(SEED_QUESTIONS, [], s, thu).fresh
+    expect(fresh.length).toBe(1)
+    // Once it's done, nothing more is pulled in today.
+    const card = { questionId: fresh[0].id, due: addDays(thu, 3), introducedAt: thu, lastReviewedAt: thu, reviews: 1, notes: '', fsrs: {} as never }
+    expect(buildToday(SEED_QUESTIONS, [card], s, thu).fresh.length).toBe(0)
   })
 
   it('a new question rated Easy does not use up the day', () => {

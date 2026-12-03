@@ -103,12 +103,31 @@ export function buildToday(questions: Question[], cardList: CardRecord[], settin
     byTrack.get(q.track)!.push(q)
   }
   // Skipped questions are left out of the pool, so the next one in line takes their place.
-  const perTrack: Question[][] = []
-  const leftByTrack = new Map<Track, number>()
+  const wants = new Map<Track, number>()
   for (const t of TRACKS) {
     // In the week you joined, only count from the day you started.
     const owed = owedBy(weekly[t.id], TRACK_PHASE[t.id], joinedIdx, dayIdx)
     const want = Math.min(dailyCap(weekly[t.id]), Math.max(0, owed - (beforeTodayByTrack.get(t.id) ?? 0)))
+    if (want && byTrack.get(t.id)?.length) wants.set(t.id, want)
+  }
+  // A small weekly pace can leave a day with nothing on it (e.g. 5 a week skips Thursday).
+  // Rather than an empty day while the week still has questions left, bring the next one forward.
+  if (!wants.size && !startedToday.size) {
+    let best: { t: Track; day: number } | null = null
+    for (const t of TRACKS) {
+      const w = weekly[t.id] ?? 0
+      const left = owedBy(w, TRACK_PHASE[t.id], joinedIdx, 6) - (beforeTodayByTrack.get(t.id) ?? 0)
+      if (left <= 0 || !byTrack.get(t.id)?.length) continue
+      let day = dayIdx + 1
+      while (day < 6 && owedBy(w, TRACK_PHASE[t.id], joinedIdx, day) <= (beforeTodayByTrack.get(t.id) ?? 0)) day++
+      if (!best || day < best.day) best = { t: t.id, day }
+    }
+    if (best) wants.set(best.t, 1)
+  }
+  const perTrack: Question[][] = []
+  const leftByTrack = new Map<Track, number>()
+  for (const t of TRACKS) {
+    const want = wants.get(t.id) ?? 0
     if (!want) continue
     perTrack.push((byTrack.get(t.id) ?? []).slice(0, want))
     // Anything started today in this track (even from Questions) uses up today's share.
